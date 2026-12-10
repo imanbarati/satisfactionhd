@@ -1,0 +1,85 @@
+name: Android APK — unsigned release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Validate Android Gradle project
+        id: project
+        shell: bash
+        run: |
+          if [[ ! -f gradlew ]]; then
+            echo "::error::No gradlew found. Add an Android Gradle project (including its Gradle wrapper) before this workflow can build an APK."
+            exit 1
+          fi
+          chmod +x gradlew
+          if ! find . -name build.gradle -o -name build.gradle.kts | grep -q .; then
+            echo "::error::No Gradle build file found."
+            exit 1
+          fi
+
+      - name: Build debug APK (unsigned)
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Collect APKs
+        id: apk
+        shell: bash
+        run: |
+          mkdir -p release-apks
+          find . -type f -path "*/build/outputs/apk/*/*.apk" -not -path "*/build/outputs/apk/*/*-androidTest.apk" -exec cp {} release-apks/ \;
+          if [[ -z "$(ls -A release-apks)" ]]; then
+            echo "::error::Gradle completed but no APK was produced."
+            exit 1
+          fi
+          (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
+          echo "files=$(find release-apks -maxdepth 1 -name '*.apk' | wc -l)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satisfactionhd-unsigned-apk-${{ github.run_number }}
+          path: release-apks/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('Automatic build #{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          generate_release_notes: true
+          files: release-apks/*
+          fail_on_unmatched_files: true
