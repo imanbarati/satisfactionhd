@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build unsigned APK
+    name: Build unsigned release APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -34,35 +34,35 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Validate Android Gradle project
-        id: project
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate Android project
         shell: bash
         run: |
-          if [[ ! -f gradlew ]]; then
-            echo "::error::No gradlew found. Add an Android Gradle project (including its Gradle wrapper) before this workflow can build an APK."
-            exit 1
-          fi
+          test -f gradlew || { echo "::error::Gradle wrapper is missing"; exit 1; }
+          test -f app/build.gradle.kts || { echo "::error::app/build.gradle.kts is missing"; exit 1; }
           chmod +x gradlew
-          if ! find . -name build.gradle -o -name build.gradle.kts | grep -q .; then
-            echo "::error::No Gradle build file found."
-            exit 1
-          fi
 
-      - name: Build debug APK (unsigned)
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Configure an unsigned CI build
+        shell: bash
+        run: |
+          # This is a temporary runner-only edit. Keep the project's local signing
+          # configuration intact, but do not require private keystore files in CI.
+          sed -i '/signingConfig = signingConfigs.getByName("release")/d' app/build.gradle.kts
+          sed -i '/signingConfig = signingConfigs.getByName("debugConfig")/d' app/build.gradle.kts
 
-      - name: Collect APKs
-        id: apk
+      - name: Build release APK without signing
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Collect APK and checksum
         shell: bash
         run: |
           mkdir -p release-apks
-          find . -type f -path "*/build/outputs/apk/*/*.apk" -not -path "*/build/outputs/apk/*/*-androidTest.apk" -exec cp {} release-apks/ \;
-          if [[ -z "$(ls -A release-apks)" ]]; then
-            echo "::error::Gradle completed but no APK was produced."
-            exit 1
-          fi
+          find app/build/outputs/apk/release -type f -name '*.apk' -exec cp {} release-apks/satisfactionhd-unsigned.apk \;
+          test -s release-apks/satisfactionhd-unsigned.apk || { echo "::error::No release APK was produced"; exit 1; }
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
-          echo "files=$(find release-apks -maxdepth 1 -name '*.apk' | wc -l)" >> "$GITHUB_OUTPUT"
+          ls -lh release-apks
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -72,7 +72,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
