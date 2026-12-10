@@ -1,9 +1,23 @@
-# Project Handoff: EchoPulse (FOSS Universal Media, NAS, TV, Radio & SoftSub Suite)
+# Project Handoff: med34 (formerly EchoPulse)
 
-> **App Name:** `EchoPulse`
+> **App Name:** `med34` (formerly EchoPulse)
 > **Application ID:** `com.aistudio.archivesound.k7m2rx` *(keep unchanged to preserve app upgrades)*
 > **Namespace:** `com.example` *(keep unchanged)*
+> **JamSync service type:** `_echopulse._tcp.` *(kept so existing rooms still discover each other)*
 > **License:** GNU GPL-3.0-or-later (`LICENSE`)
+> **Repo:** https://github.com/imanbarati/satisfactionhd
+
+---
+
+## 0. Intake from README (2026-12-10)
+
+The previous README was a one-line brief. It is now the public SEO page. Decisions:
+
+1. **Rename:** user-facing name is **med34**, formerly EchoPulse. Package id stays `com.aistudio.archivesound.k7m2rx`.
+2. **One Channel:** the live TV surface is a single iptv-org grid (Music, News, Movies, Documentary, Science, Sports, Animation, Education, Farsi, Mandarin, USA, Japan). Playlists are parsed as M3U and opened in the video deck.
+3. **Reader + search:** local PDF (`PdfRenderer`) and EPUB reader with TTS. Search stays on Wikipedia, Project Gutenberg (Gutendex), OpenAlex open-access papers, and Internet Archive texts.
+4. **Not added:** Anna's Archive, Library Genesis, and Z-Library. Those are shadow libraries of copyrighted books and articles. med34 does not search, scrape, or download them.
+5. **SEO:** GitHub README, Fastlane listings, Obtainium URL, and F-Droid metadata point at `imanbarati/satisfactionhd`.
 
 ---
 
@@ -28,17 +42,17 @@
 5. **PotPlayer-Grade Video + Audio + SoftSub Player:** Hardware-accelerated video & audio playback with aspect ratio cycling (`Fit`, `Fill`, `16:9`, `4:3`, `Zoom`), `0.25x–3.0x` playback speed, `±5s / ±15s` stepping, external `.srt` / `.ass` SoftSub loader, subtitle timing offset (`±250ms`), and D-Pad controls.
 6. **Persian SoftSub Normalization & Typography (Inspired by the user's `AnimeENtoFA` reference):**
    - Clean summary of the user's pasted Persian workflow: *"An automated tool (`AnimeENtoFA`) that fetches media metadata, finds/extracts English `.srt`/`.ass` subtitles, translates accurately into Persian, and muxes SoftSub `.ass` output styled with Mohamad Darvishi's **Arad** font (`AradFD-SemiBold.ttf`, medium-to-semibold weight with Persian numerals), normalizing Arabic `ي`/`ك` to Persian `ی`/`ک`, fixing half-spaces (ZWNJ `\u200C`), preserving `.ass` positioning/sign tags separately from dialogue, and wrapping RTL lines (`\u202B\u200F...\u202C`)."*
-   - **Delivered in EchoPulse (`SubtitleEngine.kt` + `NowPlayingOverlay.kt`):** Real `.srt` & `.ass`/`.ssa` SoftSub parser, live synchronized overlay over video, **Persian RTL Normalizer** (Arabic `ي`/`ك` → `ی`/`ک`, smart ZWNJ `\u200C` for `می‌`/`نمی‌`/`‌های`, `\u202B\u200F...\u202C` RTL wrapping, `.ass` sign/override-tag preservation, semi-bold high-contrast rendering, and one-tap export of normalized `.ass` text pre-styled with `AradFD-SemiBold` for desktop/external muxers).
+   - **Delivered in med34 (`SubtitleEngine.kt` + `NowPlayingOverlay.kt`):** Real `.srt` & `.ass`/`.ssa` SoftSub parser, live synchronized overlay over video, **Persian RTL Normalizer** (Arabic `ي`/`ك` → `ی`/`ک`, smart ZWNJ `\u200C` for `می‌`/`نمی‌`/`‌های`, `\u202B\u200F...\u202C` RTL wrapping, `.ass` sign/override-tag preservation, semi-bold high-contrast rendering, and one-tap export of normalized `.ass` text pre-styled with `AradFD-SemiBold` for desktop/external muxers).
 7. **Stremio Open Add-On Compatibility:** Connect to legal, open-source, public-domain, or self-hosted Stremio add-on `manifest.json` endpoints (`/catalog/...` and `/stream/...`), filtered through the built-in uBlock DNS shield.
 8. **2x Faster Performance & ~50% Smaller Codebase Without Breaking Any Feature:**
    - **Performance:** 25 MB OkHttp HTTP disk cache + shared connection pool + in-memory TTL response cache (3–10 min) across all APIs + fast-start ExoPlayer `DefaultLoadControl` (600 ms playback buffer) + `@Immutable` models.
    - **Codebase Reduction:** Consolidated duplicate API files, extracted reusable Compose primitives (`StudioCard`, `SearchInputRow`, `ChipRow`), streamlined ViewModel/Repository/UI boilerplate — cutting the codebase roughly in half while adding the entire Media Suite.
 
 ### Transparent Legal & Policy Boundaries (Not Implemented)
-To comply with copyright law and Google Play / F-Droid policies, EchoPulse **does not** implement:
+To comply with copyright law and Google Play / F-Droid policies, med34 **does not** implement:
 - Scraping or downloading copyrighted commercial Spotify dumps (Anna's Archive Spotify torrent archive) or pirated shadow libraries (Z-Library, Library Genesis, Sci-Hub, Anna's Archive book dumps).
 - PirateBay torrent piracy, copyrighted anime piracy (`nyaa` / pirated releases), copyrighted streaming embeds (`primewire.zip`), or pirated Switch/PS/Xbox commercial ROM/APK stores.
-- Dynamic Code Loading (DCL) or bundling external unauthorized binaries (`aria2c`, `ffmpeg`, `yt-dlp`). Instead, EchoPulse provides a compliant Intent bridge to user-installed **YTDLnis** (`com.deniscerri.ytdl`) and integrates **100% legal, open-access, and FOSS alternatives**:
+- Dynamic Code Loading (DCL) or bundling external unauthorized binaries (`aria2c`, `ffmpeg`, `yt-dlp`). Instead, med34 provides a compliant Intent bridge to user-installed **YTDLnis** (`com.deniscerri.ytdl`) and integrates **100% legal, open-access, and FOSS alternatives**:
   - **IPTV-Org (`https://github.com/iptv-org/iptv`)**: Live public global TV playlists across Music, News, Movies, Documentary, Science, Sports, Animation, Farsi, Mandarin, USA, and Japan streaming straight into the PotPlayer video deck.
   - **Built-In PDF & EPUB Reader + TalkBack / Android TTS Read-Aloud**: Native `PdfRenderer` + pure-Kotlin `ZipInputStream` EPUB chapter reader + built-in Text-to-Speech audiobook mode + live search across **Open-Pedia (Wikipedia EN/ZH/FA)**, **Project Gutenberg (Gutendex)**, **OpenAlex Open-Access Scientific Papers**, **Internet Archive Texts**, and **UbuWeb**.
   - **Accessible Arcade & Legal Open-Source Game Ports Directory**: Built-in **Echo Simon Audio-Memory Arcade** (blind-accessible via `ToneGenerator`) + official directory for FOSS PC/Console engine ports & indie stores (**OpenMW**, **DevilutionX**, **OpenTTD**, **Mindustry**, **Shattered Pixel Dungeon**, **SuperTuxKart**, **ScummVM**, **Winlator**, **PPSSPP**, **Dolphin**, **RetroArch**, **F-Droid Games**, **Itch.io**).

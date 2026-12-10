@@ -1,6 +1,6 @@
 {
-  "name": "EchoPulse",
-  "description": "Free open-source music and media studio for Internet Archive, PeerTube, live radio, M3U streams, local folders, DSP equalizer, synced lyrics, MySpace-style music profiles, and multi-phone Wi-Fi playback sync.",
+  "name": "med34",
+  "description": "med34, formerly EchoPulse: open-source Android studio for Internet Archive audio, iptv-org live TV, radio, EPUB/PDF reading, and TalkBack.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

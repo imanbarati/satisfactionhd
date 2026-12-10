@@ -512,7 +512,7 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearFmPresetSlot(slot: Int) = viewModelScope.launch { repository.removeFmPreset(slot); banner("Cleared FM Preset P$slot") }
     fun toggleRadioSpeakerOutput() { val u = hardwareRadioBridge.toggleSpeakerOutput(); _uiState.update { it.copy(radioHardwareStatus = u, statusBannerMessage = "Audio routed to: ${u.activeAudioOutputLabel}") }; announce("Audio output set to ${u.activeAudioOutputLabel}") }
-    fun launchSamsungFmChip() { if (!hardwareRadioBridge.launchSamsungFmChipApp()) banner("Hardware Samsung FM app not installed; using EchoPulse live tuner.") }
+    fun launchSamsungFmChip() { if (!hardwareRadioBridge.launchSamsungFmChipApp()) banner("Hardware Samsung FM app not installed; using med34 live tuner.") }
 
     // Podcasts & Satellites
     fun updatePodcastQuery(q: String) = _uiState.update { it.copy(podcastSearchQuery = q) }
@@ -554,7 +554,7 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
 
     // JamSync Multi-Phone Wi-Fi Sync
     fun startHostSync() {
-        syncEngine.startHost("EchoPulse-${soundSpaceProfile.value.displayName.replace(" ", "-").take(16)}")
+        syncEngine.startHost("med34-${soundSpaceProfile.value.displayName.replace(" ", "-").take(16)}")
         launchKeyed("heartbeat") { while (isActive && syncState.value.role == SyncRole.HOST) { broadcastCurrentHostState(); delay(2500L) } }
         announce("Started multi-phone JamSync host room")
     }
@@ -566,7 +566,7 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun joinDiscoveredHost(ip: String, port: Int, name: String) { jobs["heartbeat"]?.cancel(); syncEngine.joinHost(ip, port, name); announce("Connected to $name") }
-    fun scanNearbySyncHosts() { syncEngine.startDiscovery(); announce("Scanning Wi-Fi for nearby EchoPulse phones") }
+    fun scanNearbySyncHosts() { syncEngine.startDiscovery(); announce("Scanning Wi-Fi for nearby med34 phones") }
     fun stopMultiPhoneSync() { jobs["heartbeat"]?.cancel(); syncEngine.stopSync(); announce("Stopped multi-phone sync") }
 
     private fun broadcastCurrentHostState() {
@@ -604,9 +604,9 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
     fun buildShareableProfileText(): String {
         val p = soundSpaceProfile.value
         val top8 = (bookmarkedTracks.value + recentHistory.value).distinctBy { it.id }.take(8)
-        val json = JSONObject().put("app", "EchoPulse SoundSpace").put("name", p.displayName).put("handle", p.handle).put("mood", p.moodVibe).put("bio", p.bio).put("anthemTitle", p.anthemTitle).put("anthemArtist", p.anthemArtist).put("anthemUrl", p.anthemStreamUrl).toString()
+        val json = JSONObject().put("app", "med34 SoundSpace").put("name", p.displayName).put("handle", p.handle).put("mood", p.moodVibe).put("bio", p.bio).put("anthemTitle", p.anthemTitle).put("anthemArtist", p.anthemArtist).put("anthemUrl", p.anthemStreamUrl).toString()
         return buildString {
-            appendLine("${p.displayName} (${p.handle}) — EchoPulse SoundSpace")
+            appendLine("${p.displayName} (${p.handle}) — med34 SoundSpace")
             appendLine("Vibe: ${p.moodVibe} | ${p.bio}")
             if (p.anthemTitle.isNotBlank()) appendLine("Profile Anthem: ${p.anthemTitle} — ${p.anthemArtist}")
             top8.forEachIndexed { idx, t -> appendLine("  ${idx + 1}. ${t.title} — ${t.artist}") }
@@ -616,7 +616,7 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
 
     fun importFriendProfileCard(raw: String) {
         val s = raw.indexOf('{'); val e = raw.lastIndexOf('}')
-        if (s < 0 || e <= s) { banner("Paste a valid EchoPulse SoundSpace profile card."); return }
+        if (s < 0 || e <= s) { banner("Paste a valid med34 SoundSpace profile card."); return }
         runCatching {
             val o = JSONObject(raw.substring(s, e + 1))
             val name = o.optString("name", "Friend"); val url = o.optString("anthemUrl", "")

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EchoPulse</string>
+    <string name="app_name">med34</string>
 
     <!-- Navigation -->
     <string name="nav_archive">کاوش</string>
@@ -9,7 +9,7 @@
     <string name="nav_profile">پروفایل</string>
 
     <!-- Archive Screen -->
-    <string name="archive_hero_eyebrow">استودیو صوتی آزاد ECHOPULSE</string>
+    <string name="archive_hero_eyebrow">استودیو صوتی آزاد MED34</string>
     <string name="archive_hero_title">موسیقی آزاد را بشنوید و بسازید</string>
     <string name="archive_hero_subtitle">آرشیو رایگان بی‌افت کیفیت، PeerTube، رادیو زنده، لیست M3U، اکولایزر DSP، متن هماهنگ و همگام‌سازی چند گوشی.</string>
     <string name="search_archive_placeholder">جستجوی هنرمند، کنسرت یا آلبوم…</string>

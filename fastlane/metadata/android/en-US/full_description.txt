@@ -1,4 +1,4 @@
-EchoPulse is a free, open-source Android music and media player built with TalkBack accessibility, studio DSP audio processing, and zero proprietary tracking.
+med34 (formerly EchoPulse) is a free, open-source Android music and media player built with TalkBack accessibility, studio DSP audio processing, and zero proprietary tracking.
 
 Features:
 - Open Music Archives: Stream and preserve lossless FLAC/MP3/OGG audio from the Internet Archive.

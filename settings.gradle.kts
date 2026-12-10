@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "EchoPulse"
+rootProject.name = "med34"
 
 include(":app")

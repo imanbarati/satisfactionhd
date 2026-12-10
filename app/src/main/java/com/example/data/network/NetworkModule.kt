@@ -12,7 +12,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 object NetworkModule {
-    const val USER_AGENT = "EchoPulse/3.0 (FOSS Universal Media, NAS & TV Suite; Android)"
+    const val USER_AGENT = "med34/3.0 (FOSS Universal Media, NAS & TV Suite; Android)"
 
     @Volatile private var cacheDir: File? = null
     private val sharedPool = ConnectionPool(10, 5, TimeUnit.MINUTES)

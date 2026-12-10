@@ -224,7 +224,7 @@ fun SoundSpaceProfileScreen(
                                 val text = onBuildShareText()
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "${profile.displayName} — EchoPulse SoundSpace")
+                                    putExtra(Intent.EXTRA_SUBJECT, "${profile.displayName} — med34 SoundSpace")
                                     putExtra(Intent.EXTRA_TEXT, text)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
@@ -652,7 +652,7 @@ private fun ImportFriendCardDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Paste a friend's shared EchoPulse SoundSpace profile text to load and play their Profile Anthem.",
+                    text = "Paste a friend's shared med34 SoundSpace profile text to load and play their Profile Anthem.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

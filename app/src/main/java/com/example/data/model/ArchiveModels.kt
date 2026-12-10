@@ -142,8 +142,8 @@ data class UserPlaylist(val id: Long, val name: String, val trackCount: Int, val
 
 @Immutable
 data class SoundSpaceProfile(
-    val displayName: String = "EchoPulse Listener",
-    val handle: String = "@echopulse_fan",
+    val displayName: String = "med34 Listener",
+    val handle: String = "@med34",
     val bio: String = "Spinning lossless open archives, NAS media, PeerTube streams, and late-night vinyl sessions.",
     val moodVibe: String = "Hi-Fi Night Drive",
     val anthemTitle: String = "",
@@ -190,7 +190,7 @@ data class FmPresetSlot(
         id = "fm_preset:$slot:${streamUrl.hashCode()}",
         title = "${String.format(Locale.US, "%.1f", frequencyMhz)} FM · $stationName",
         artist = country.ifBlank { "FM Broadcast Preset #$slot" },
-        album = "EchoPulse FM Tuner",
+        album = "med34 FM Tuner",
         durationSeconds = null,
         streamUrl = streamUrl,
         coverArtUrl = faviconUrl,

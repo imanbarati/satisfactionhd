@@ -1,1 +1,1 @@
-Free FOSS audio studio: archives, PeerTube, radio, M3U, DSP EQ, lyrics & multi-phone sync.
+FOSS Android studio for archives, live IPTV, radio, EPUB/PDF, and TalkBack.

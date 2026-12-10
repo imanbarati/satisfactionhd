@@ -44,14 +44,6 @@ jobs:
           test -f app/build.gradle.kts || { echo "::error::app/build.gradle.kts is missing"; exit 1; }
           chmod +x gradlew
 
-      - name: Configure an unsigned CI build
-        shell: bash
-        run: |
-          # This is a temporary runner-only edit. Keep the project's local signing
-          # configuration intact, but do not require private keystore files in CI.
-          sed -i '/signingConfig = signingConfigs.getByName("release")/d' app/build.gradle.kts
-          sed -i '/signingConfig = signingConfigs.getByName("debugConfig")/d' app/build.gradle.kts
-
       - name: Build release APK without signing
         run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
@@ -59,27 +51,41 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-apks
-          find app/build/outputs/apk/release -type f -name '*.apk' -exec cp {} release-apks/satisfactionhd-unsigned.apk \;
-          test -s release-apks/satisfactionhd-unsigned.apk || { echo "::error::No release APK was produced"; exit 1; }
+          find app/build/outputs/apk/release -type f -name '*.apk' -exec cp {} release-apks/med34-unsigned.apk \;
+          test -s release-apks/med34-unsigned.apk || { echo "::error::No release APK was produced"; exit 1; }
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-apks
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: satisfactionhd-unsigned-apk-${{ github.run_number }}
+          name: med34-unsigned-apk-${{ github.run_number }}
           path: release-apks/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Name the GitHub Release
+        id: rel
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "title=med34 ${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=build-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "title=med34 automatic build ${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish GitHub Release
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('build-{0}', github.run_number) }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('Automatic build #{0}', github.run_number) }}
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: ${{ steps.rel.outputs.title }}
           target_commitish: ${{ github.sha }}
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+          prerelease: ${{ steps.rel.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: release-apks/*
           fail_on_unmatched_files: true

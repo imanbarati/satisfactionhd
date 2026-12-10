@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EchoPulse</string>
+    <string name="app_name">med34</string>
 
     <!-- Navigation -->
     <string name="nav_archive">Explore</string>
@@ -9,7 +9,7 @@
     <string name="nav_profile">Profile</string>
 
     <!-- Archive Screen -->
-    <string name="archive_hero_eyebrow">ECHOPULSE FOSS AUDIO STUDIO</string>
+    <string name="archive_hero_eyebrow">MED34 FOSS AUDIO STUDIO</string>
     <string name="archive_hero_title">Stream &amp; Own Your Sound</string>
     <string name="archive_hero_subtitle">Free lossless archives, PeerTube, live radio, M3U lists, DSP EQ, synced lyrics, and multi-phone party sync.</string>
     <string name="search_archive_placeholder">Search artists, concerts, albums…</string>
@@ -58,7 +58,7 @@
     <string name="m3u_import_url_label">Import M3U / M3U8 Playlist URL</string>
     <string name="m3u_import_file_action">Open Local .m3u File</string>
     <string name="ytdlnis_bridge_title">YTDLnis Companion Bridge</string>
-    <string name="ytdlnis_bridge_subtitle">Send any web, PeerTube, or Xitter link directly to YTDLnis for offline download, then scan your folder into EchoPulse.</string>
+    <string name="ytdlnis_bridge_subtitle">Send any web, PeerTube, or Xitter link directly to YTDLnis for offline download, then scan your folder into med34.</string>
     <string name="ytdlnis_send_action">Send Link to YTDLnis</string>
     <string name="ytdlnis_get_action">Get YTDLnis (GitHub)</string>
 

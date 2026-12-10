@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EchoPulse</string>
+    <string name="app_name">med34</string>
 
     <!-- Navigation -->
     <string name="nav_archive">探索</string>
@@ -9,7 +9,7 @@
     <string name="nav_profile">主页</string>
 
     <!-- Archive Screen -->
-    <string name="archive_hero_eyebrow">ECHOPULSE 开源音频工作室</string>
+    <string name="archive_hero_eyebrow">MED34 开源音频工作室</string>
     <string name="archive_hero_title">自由聆听与珍藏声音</string>
     <string name="archive_hero_subtitle">免费无损音乐档案、PeerTube、全球电台、M3U 列表、DSP 均衡器、同步歌词与多机同步播放。</string>
     <string name="search_archive_placeholder">搜索歌手、现场音乐会或专辑…</string>

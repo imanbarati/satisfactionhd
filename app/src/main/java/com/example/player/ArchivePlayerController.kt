@@ -157,7 +157,7 @@ class ArchivePlayerController(
     fun shiftSubtitleDelay(deltaMs: Long) = _state.update { it.copy(subtitleDelayMs = (it.subtitleDelayMs + deltaMs).coerceIn(-30_000L, 30_000L)) }
     fun cycleSubtitleScale() = _state.update { s -> s.copy(subtitleScale = when { s.subtitleScale < 1.15f -> 1.25f; s.subtitleScale < 1.4f -> 1.5f; else -> 0.9f }) }
     fun clearSubtitles() { rawSubtitleText = null; _state.update { it.copy(subtitleCues = emptyList(), subtitleLabel = null, subtitleDelayMs = 0L) } }
-    fun exportNormalizedAssText(): String? = _state.value.subtitleCues.takeIf { it.isNotEmpty() }?.let { SubtitleEngine.exportNormalizedAss(it, _state.value.currentTrack?.title ?: "EchoPulse") }
+    fun exportNormalizedAssText(): String? = _state.value.subtitleCues.takeIf { it.isNotEmpty() }?.let { SubtitleEngine.exportNormalizedAss(it, _state.value.currentTrack?.title ?: "med34") }
 
     fun playQueue(tracks: List<PlayableTrack>, startIndex: Int = 0) {
         if (tracks.isEmpty()) return

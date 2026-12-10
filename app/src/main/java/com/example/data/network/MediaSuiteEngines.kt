@@ -84,7 +84,7 @@ object AdBlockDnsEngine {
     val dns: Dns = Dns { hostname ->
         if (isHostBlocked(hostname)) {
             recordBlock(hostname)
-            throw UnknownHostException("Blocked by EchoPulse uBlock Shield: $hostname")
+            throw UnknownHostException("Blocked by med34 uBlock Shield: $hostname")
         }
         val provider = _status.value.provider
         val dohUrl = provider.dohUrl
@@ -138,7 +138,7 @@ object AdBlockDnsEngine {
                 .request(req)
                 .protocol(Protocol.HTTP_1_1)
                 .code(451)
-                .message("Blocked by EchoPulse uBlock DNS Shield")
+                .message("Blocked by med34 uBlock DNS Shield")
                 .body("Blocked tracker/ad host: $host".toResponseBody("text/plain".toMediaType()))
                 .build()
         }
@@ -309,7 +309,7 @@ object NasMediaClient {
     }
 
     private fun fetchSubsonic(client: OkHttpClient, base: String, user: String, pass: String): List<PlayableTrack> {
-        val auth = "u=${Uri.encode(user)}&p=${Uri.encode(pass)}&v=1.16.1&c=EchoPulse&f=json"
+        val auth = "u=${Uri.encode(user)}&p=${Uri.encode(pass)}&v=1.16.1&c=med34&f=json"
         val req = Request.Builder().url("$base/rest/getRandomSongs?$auth&size=50").build()
         return client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("Subsonic returned HTTP ${resp.code}")

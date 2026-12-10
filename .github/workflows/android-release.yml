@@ -53,7 +53,7 @@ jobs:
           if [ -z "$APK_SOURCE" ]; then
             APK_SOURCE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           fi
-          OUT_APK="release-artifacts/EchoPulse-${{ steps.meta.outputs.tag }}-unsigned.apk"
+          OUT_APK="release-artifacts/med34-${{ steps.meta.outputs.tag }}-unsigned.apk"
           cp "$APK_SOURCE" "$OUT_APK"
           # Strip any debug signature entries if present to guarantee a clean unsigned APK
           zip -d "$OUT_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
@@ -63,21 +63,21 @@ jobs:
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EchoPulse-${{ steps.meta.outputs.tag }}-unsigned
+          name: med34-${{ steps.meta.outputs.tag }}-unsigned
           path: release-artifacts/*
 
       - name: Create GitHub Release for Obtainium auto-updates
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: EchoPulse ${{ steps.meta.outputs.tag }}
+          name: med34 ${{ steps.meta.outputs.tag }}
           draft: false
           prerelease: false
           generate_release_notes: true
           body: |
-            ## EchoPulse ${{ steps.meta.outputs.tag }} (FOSS Unsigned Release)
+            ## med34 ${{ steps.meta.outputs.tag }} (FOSS unsigned release)
 
-            - Open-source audio & media studio for Android (GPL-3.0-or-later)
+            Formerly EchoPulse. Open-source audio, live TV, and reading studio for Android (GPL-3.0-or-later).
             - Includes Internet Archive, PeerTube, Live Radio, M3U/M3U8, Local Folders, DSP Equalizer, Synced Lyrics, SoundSpace Profile, and Multi-Phone JamSync
             - Languages: English, 中文 (Mandarin), فارسی (Farsi RTL)
             - **Obtainium**: Point Obtainium directly at this GitHub repository to track releases automatically.

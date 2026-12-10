@@ -357,7 +357,7 @@ private fun JamSyncContent(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Join my EchoPulse JamSync room on Wi-Fi: ${syncState.hostAddressDisplay}"
+                                            "Join my med34 JamSync room on Wi-Fi: ${syncState.hostAddressDisplay}"
                                         )
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     }
@@ -441,7 +441,7 @@ private fun JamSyncContent(
 
                     if (syncState.nearbyHosts.isEmpty()) {
                         Text(
-                            text = "Tap Scan Wi-Fi to auto-discover nearby EchoPulse hosts via mDNS, or type a Host IP:Port below.",
+                            text = "Tap Scan Wi-Fi to auto-discover nearby med34 hosts via mDNS, or type a Host IP:Port below.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

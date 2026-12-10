@@ -88,7 +88,7 @@ object SubtitleEngine {
         return null
     }
 
-    fun exportNormalizedAss(cues: List<SubtitleCue>, title: String = "EchoPulse Persian SoftSub"): String = buildString {
+    fun exportNormalizedAss(cues: List<SubtitleCue>, title: String = "med34 Persian SoftSub"): String = buildString {
         appendLine("[Script Info]")
         appendLine("Title: $title")
         appendLine("ScriptType: v4.00+")

@@ -88,7 +88,7 @@ class MultiPhoneSyncEngine(
     @Volatile
     private var latestHostFrameJson: String? = null
 
-    fun startHost(roomName: String = "EchoPulse-Room") {
+    fun startHost(roomName: String = "med34-Room") {
         stopSync()
         hostAcceptJob = scope.launch {
             try {

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,8 +44,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -80,13 +82,12 @@ import com.example.ui.components.LoadingPanel
 import com.example.ui.components.MetadataPill
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioSearchBar
-import com.example.ui.components.TrackListRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 private enum class SuperAppSection(val label: String) {
-    IPTV_ORG("IPTV-Org TV"),
+    IPTV_ORG("One Channel"),
     READABLES("PDF/EPUB & Wiki"),
     ARCADE("Arcade & Ports"),
 }
@@ -240,8 +241,8 @@ private fun SuperAppHubCardHost(
                 StudioCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("IPTV-Org Global Live TV", style = MaterialTheme.typography.titleMedium)
-                            Text("Official public playlists from github.com/iptv-org/iptv · Streams in PotPlayer Video Deck.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("One Channel", style = MaterialTheme.typography.titleMedium)
+                            Text("One live grid for public iptv-org playlists. Music, news, Farsi, Mandarin, and country feeds open in the video deck.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/iptv-org/iptv"))) } }) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, modifier = Modifier.size(15.dp))
@@ -256,21 +257,45 @@ private fun SuperAppHubCardHost(
                 }
                 if (iptvLoading) LoadingPanel("Loading ${selectedIptv.label} channels from IPTV-Org…")
                 iptvError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                iptvChannels.take(30).forEachIndexed { idx, ch ->
-                    TrackListRow(
-                        track = ch, indexNumber = idx + 1, isCurrent = currentTrackId == ch.id, isPlaying = isPlaying,
-                        isBookmarked = bookmarkedIds.contains(ch.id),
-                        onPlay = { onPlayTracks(iptvChannels, idx); onExpandPlayer() },
-                        onToggleBookmark = { onToggleBookmark(ch) }
-                    )
+                if (iptvChannels.isNotEmpty()) {
+                    Text("${iptvChannels.size} live channels", style = MaterialTheme.typography.labelLarge)
+                }
+                iptvChannels.chunked(2).forEach { rowChannels ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowChannels.forEach { ch ->
+                            val idx = iptvChannels.indexOf(ch)
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 72.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onPlayTracks(iptvChannels, idx); onExpandPlayer() }
+                                    .semantics { contentDescription = "Play live channel ${ch.title}" },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (currentTrackId == ch.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(ch.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(ch.artist.ifBlank { selectedIptv.label }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    TextButton(onClick = { onToggleBookmark(ch) }, contentPadding = PaddingValues(0.dp)) {
+                                        Text(if (bookmarkedIds.contains(ch.id)) "Saved" else "Save")
+                                    }
+                                    if (isPlaying && currentTrackId == ch.id) {
+                                        Text("Playing", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                        if (rowChannels.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
 
             SuperAppSection.READABLES -> {
                 // Local PDF & EPUB + UbuWeb Deck
                 StudioCard {
-                    Text("PDF / EPUB Reader + Audio TTS & UbuWeb", style = MaterialTheme.typography.titleMedium)
-                    Text("Open local PDFs or EPUB books with built-in Text-To-Speech Read-Aloud, or explore open-access books, Open-Pedia, scientific papers & UbuWeb.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Open PDF / EPUB reader", style = MaterialTheme.typography.titleMedium)
+                    Text("Read local PDF and EPUB files aloud with TalkBack-friendly TTS. Search stays on public-domain and open-access libraries: Wikipedia, Project Gutenberg, OpenAlex, and Internet Archive texts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.minimumInteractiveComponentSize().testTag("open_pdf_btn")) {

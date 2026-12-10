@@ -1,14 +1,14 @@
 Categories:
   - Multimedia
 License: GPL-3.0-or-later
-AuthorName: EchoPulse Contributors
-SourceCode: https://github.com/YOUR_GITHUB_USER/EchoPulse
-IssueTracker: https://github.com/YOUR_GITHUB_USER/EchoPulse/issues
+AuthorName: med34 Contributors
+SourceCode: https://github.com/imanbarati/satisfactionhd
+IssueTracker: https://github.com/imanbarati/satisfactionhd/issues
 
-AutoName: EchoPulse
+AutoName: med34
 
 RepoType: git
-Repo: https://github.com/YOUR_GITHUB_USER/EchoPulse.git
+Repo: https://github.com/imanbarati/satisfactionhd.git
 
 Builds:
   - versionName: '1.0'

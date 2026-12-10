@@ -128,7 +128,7 @@ class ArchivePreferences(private val context: Context) {
     val appLanguage: Flow<AppLanguage> = context.archivePrefs.data.map { AppLanguage.fromCode(it[kLang]) }
     val soundSpaceProfile: Flow<SoundSpaceProfile> = context.archivePrefs.data.map { p ->
         SoundSpaceProfile(
-            displayName = p[kName] ?: "EchoPulse Listener", handle = p[kHandle] ?: "@echopulse_fan",
+            displayName = p[kName] ?: "med34 Listener", handle = p[kHandle] ?: "@med34",
             bio = p[kBio] ?: "Spinning lossless open archives, NAS media, PeerTube streams, and late-night vinyl sessions.",
             moodVibe = p[kMood] ?: "Hi-Fi Night Drive", anthemTitle = p[kAnthemTitle] ?: "",
             anthemArtist = p[kAnthemArtist] ?: "", anthemStreamUrl = p[kAnthemUrl] ?: "",
@@ -154,8 +154,8 @@ class ArchivePreferences(private val context: Context) {
     suspend fun incrementPlayCount() { context.archivePrefs.edit { it[kPlays] = (it[kPlays] ?: 0) + 1 } }
     suspend fun updateProfile(name: String, handle: String, bio: String, mood: String) {
         context.archivePrefs.edit {
-            it[kName] = name.trim().ifBlank { "EchoPulse Listener" }
-            it[kHandle] = handle.trim().ifBlank { "@echopulse_fan" }
+            it[kName] = name.trim().ifBlank { "med34 Listener" }
+            it[kHandle] = handle.trim().ifBlank { "@med34" }
             it[kBio] = bio.trim()
             it[kMood] = mood.trim().ifBlank { "Hi-Fi Night Drive" }
         }
