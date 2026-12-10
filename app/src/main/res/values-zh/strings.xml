@@ -1,0 +1,153 @@
+<resources>
+    <string name="app_name">EchoPulse</string>
+
+    <!-- Navigation -->
+    <string name="nav_archive">探索</string>
+    <string name="nav_radio">串流</string>
+    <string name="nav_catalog">同步</string>
+    <string name="nav_vault">曲库</string>
+    <string name="nav_profile">主页</string>
+
+    <!-- Archive Screen -->
+    <string name="archive_hero_eyebrow">ECHOPULSE 开源音频工作室</string>
+    <string name="archive_hero_title">自由聆听与珍藏声音</string>
+    <string name="archive_hero_subtitle">免费无损音乐档案、PeerTube、全球电台、M3U 列表、DSP 均衡器、同步歌词与多机同步播放。</string>
+    <string name="search_archive_placeholder">搜索歌手、现场音乐会或专辑…</string>
+    <string name="archive_collections_header">开放音频馆藏</string>
+    <string name="archive_releases_header">开放档案发行</string>
+    <string name="archive_loading">正在检索开放音乐档案…</string>
+    <string name="archive_empty_title">未找到相关档案</string>
+    <string name="archive_empty_subtitle">请尝试其他歌手、专辑名称或切换音频馆藏。</string>
+    <string name="retry_action">重试</string>
+    <string name="clear_search">清除搜索</string>
+    <string name="voice_search_desc">语音搜索</string>
+    <string name="language_picker_title">语言 / Language / زبان</string>
+    <string name="explore_tab_archive">开放档案</string>
+    <string name="explore_tab_charts">排行榜与热歌榜</string>
+    <string name="charts_loading">正在加载全球实时排行榜…</string>
+    <string name="charts_empty_title">暂无榜单数据</string>
+    <string name="charts_empty_subtitle">请切换地区或榜单类型重试。</string>
+
+    <!-- Streams Hub -->
+    <string name="radio_header_eyebrow">开放网络、PEERTUBE、M3U 与电台</string>
+    <string name="radio_header_title">串流与自定义源</string>
+    <string name="radio_header_subtitle">收听全球开源电台、PeerTube 音乐频道、M3U 播放列表，或通过 YTDLnis 处理网络链接。</string>
+    <string name="radio_search_placeholder">搜索电台、流派或国家…</string>
+    <string name="radio_direct_url_label">播放直链 / 网页 / Xitter 链接</string>
+    <string name="radio_direct_url_hint">https://… (.mp3, .flac, .m3u8, PeerTube)</string>
+    <string name="radio_play_url_action">播放</string>
+    <string name="radio_loading">正在加载全球电台…</string>
+    <string name="radio_empty_title">未找到匹配的电台</string>
+    <string name="radio_empty_subtitle">试试搜索爵士、古典、氛围或电子音乐。</string>
+    <string name="source_tab_radio">FM 收音机</string>
+    <string name="source_tab_podcasts">播客</string>
+    <string name="source_tab_satellite">卫星与星链</string>
+    <string name="source_tab_peertube">PeerTube</string>
+    <string name="source_tab_m3u">M3U 与网页</string>
+    <string name="fm_tuner_badge">FM / 广播调谐器</string>
+    <string name="fm_tuner_ready_title">点击自动搜台或选择下方电台</string>
+    <string name="fm_seek_prev_desc">搜索上一个电台</string>
+    <string name="fm_seek_next_desc">搜索下一个电台</string>
+    <string name="fm_scan_action">自动搜台</string>
+    <string name="fm_presets_header">快捷 FM 预设频道 (1–6)</string>
+    <string name="podcast_search_placeholder">搜索全球播客节目与主播…</string>
+    <string name="sat_hub_eyebrow">星链、微小卫星与轨道中心</string>
+    <string name="sat_live_audio_header">实时航天与卫星音频</string>
+    <string name="sat_constellations_header">实时卫星星座轨道 (CelesTrak)</string>
+    <string name="peertube_search_placeholder">搜索 PeerTube 联邦音乐视频…</string>
+    <string name="m3u_import_url_label">导入 M3U / M3U8 歌单链接</string>
+    <string name="m3u_import_file_action">打开本地 .m3u 文件</string>
+    <string name="ytdlnis_bridge_title">YTDLnis 伴侣桥接</string>
+    <string name="ytdlnis_bridge_subtitle">将任意网页、PeerTube 或 Xitter 链接发送至 YTDLnis 离线下载，随后扫描文件夹导入曲库。</string>
+    <string name="ytdlnis_send_action">发送至 YTDLnis</string>
+    <string name="ytdlnis_get_action">获取 YTDLnis (GitHub)</string>
+
+    <!-- Release Detail -->
+    <string name="release_play_all">播放整张专辑</string>
+    <string name="release_tracks_header">档案音轨列表</string>
+    <string name="release_loading_tracks">正在读取音频清单…</string>
+    <string name="release_no_audio_files">该档案中未找到可播放的音频文件。</string>
+    <string name="release_back_desc">返回</string>
+    <string name="release_bookmark_desc">收藏音轨</string>
+    <string name="release_remove_bookmark_desc">取消收藏</string>
+    <string name="track_download_offline_desc">离线缓存</string>
+    <string name="track_add_playlist_desc">添加到歌单</string>
+    <string name="track_add_queue_desc">添加到播放队列</string>
+
+    <!-- Sync & Catalog -->
+    <string name="sync_header_eyebrow">局域网 Wi-Fi 多手机同步</string>
+    <string name="sync_header_title">JamSync 多机派对同步</string>
+    <string name="sync_header_subtitle">在同一 Wi-Fi 或热点下将多台手机的播放进度实时同步，完全免费、点对点直连。</string>
+    <string name="sync_host_start">创建同步房间</string>
+    <string name="sync_host_stop">停止同步</string>
+    <string name="sync_join_action">加入房间</string>
+    <string name="sync_nearby_header">附近 Wi-Fi 同步设备</string>
+    <string name="catalog_header_title">开放元数据目录</string>
+    <string name="catalog_header_subtitle">在 MusicBrainz 开放音乐百科中查询录音 ID 与发行年份，并一键检索开放音频。</string>
+    <string name="catalog_search_placeholder">搜索歌曲、歌手或 MBID…</string>
+    <string name="catalog_find_in_archive">在开放档案中搜索</string>
+    <string name="catalog_empty_title">检索开放音乐百科</string>
+    <string name="catalog_empty_subtitle">查询数百万条录音元数据、发行日期与标签。</string>
+
+    <!-- SoundSpace Profile -->
+    <string name="profile_eyebrow">SOUNDSPACE 音乐主页</string>
+    <string name="profile_title">我的音乐空间</string>
+    <string name="profile_share_action">分享音乐名片</string>
+    <string name="profile_import_action">导入好友名片</string>
+    <string name="profile_anthem_header">主页主打背景曲</string>
+    <string name="profile_set_anthem_current">将当前曲目设为主打曲</string>
+    <string name="profile_top_tracks_header">我的精选 Top 8 曲目</string>
+    <string name="profile_stats_header">听歌统计</string>
+
+    <!-- Vault Screen -->
+    <string name="vault_header_title">个人本地曲库</string>
+    <string name="vault_import_local">导入音频文件</string>
+    <string name="vault_import_folder">扫描文件夹</string>
+    <string name="vault_tab_local">本地</string>
+    <string name="vault_tab_playlists">歌单</string>
+    <string name="vault_tab_offline">离线</string>
+    <string name="vault_tab_saved">收藏</string>
+    <string name="vault_tab_recent">最近</string>
+    <string name="vault_create_playlist">新建歌单</string>
+    <string name="vault_local_empty_title">本地曲库为空</string>
+    <string name="vault_local_empty_subtitle">导入音频文件或扫描整个音乐文件夹（支持 MP3、FLAC、OGG、WAV、M4A），无需宽泛存储权限。</string>
+    <string name="vault_playlists_empty_title">暂无自定义歌单</string>
+    <string name="vault_playlists_empty_subtitle">创建歌单，将开放档案、PeerTube、本地音乐与电台混编在一起。</string>
+    <string name="vault_offline_empty_title">暂无离线缓存曲目</string>
+    <string name="vault_offline_empty_subtitle">点击任意开放档案曲目的下载按钮即可保存本地离线副本。</string>
+    <string name="vault_saved_empty_title">暂无收藏曲目</string>
+    <string name="vault_saved_empty_subtitle">点击曲目收藏按钮即可随时快速收听。</string>
+    <string name="vault_recent_empty_title">暂无播放记录</string>
+    <string name="vault_recent_empty_subtitle">您播放过的串流与本地音频会显示在这里。</string>
+    <string name="vault_clear_history">清空历史</string>
+    <string name="vault_delete_desc">移除曲目</string>
+
+    <!-- Settings / Quality -->
+    <string name="quality_lossless_label">优先无损 FLAC</string>
+    <string name="quality_stream_label">流畅 MP3/OGG</string>
+    <string name="toggle_theme_desc">切换深色与浅色主题</string>
+
+    <!-- Player Controls -->
+    <string name="player_now_playing">正在播放</string>
+    <string name="player_play_desc">播放</string>
+    <string name="player_pause_desc">暂停</string>
+    <string name="player_next_desc">下一首</string>
+    <string name="player_previous_desc">上一首</string>
+    <string name="player_rewind_15_desc">后退 15 秒</string>
+    <string name="player_forward_15_desc">快进 15 秒</string>
+    <string name="player_shuffle_desc">切换随机播放</string>
+    <string name="player_repeat_desc">切换循环模式</string>
+    <string name="player_collapse_desc">收起播放器</string>
+    <string name="player_queue_header">接下来播放</string>
+    <string name="player_dsp_header">发烧级 DSP 与均衡器</string>
+    <string name="player_lyrics_header">同步歌词</string>
+    <string name="player_sleep_timer">定时停止</string>
+    <string name="player_ab_loop">A–B 复读循环</string>
+    <string name="player_buffering">正在缓冲音频…</string>
+    <string name="player_source_local">本地文件</string>
+    <string name="player_source_offline">离线缓存</string>
+    <string name="player_source_radio">实时串流</string>
+    <string name="player_source_archive">开放档案</string>
+    <string name="cover_art_desc">专辑封面</string>
+    <string name="hero_banner_desc">模拟盘式磁带音频档案工作室</string>
+</resources>

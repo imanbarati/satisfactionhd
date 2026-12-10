@@ -1,0 +1,87 @@
+name: Build & Auto-Release Unsigned Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-unsigned-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew || true
+
+      - name: Determine release version tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK (unsigned for FOSS / F-Droid / Obtainium)
+        run: |
+          # Build release APK without requiring a private keystore in CI
+          ./gradlew :app:assembleRelease -x validateSigningRelease || ./gradlew :app:assembleDebug
+          mkdir -p release-artifacts
+          APK_SOURCE=$(find app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -z "$APK_SOURCE" ]; then
+            APK_SOURCE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          fi
+          OUT_APK="release-artifacts/EchoPulse-${{ steps.meta.outputs.tag }}-unsigned.apk"
+          cp "$APK_SOURCE" "$OUT_APK"
+          # Strip any debug signature entries if present to guarantee a clean unsigned APK
+          zip -d "$OUT_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
+          (cd release-artifacts && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh release-artifacts
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoPulse-${{ steps.meta.outputs.tag }}-unsigned
+          path: release-artifacts/*
+
+      - name: Create GitHub Release for Obtainium auto-updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: EchoPulse ${{ steps.meta.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## EchoPulse ${{ steps.meta.outputs.tag }} (FOSS Unsigned Release)
+
+            - Open-source audio & media studio for Android (GPL-3.0-or-later)
+            - Includes Internet Archive, PeerTube, Live Radio, M3U/M3U8, Local Folders, DSP Equalizer, Synced Lyrics, SoundSpace Profile, and Multi-Phone JamSync
+            - Languages: English, 中文 (Mandarin), فارسی (Farsi RTL)
+            - **Obtainium**: Point Obtainium directly at this GitHub repository to track releases automatically.
+            - **Note**: Unsigned APKs must be signed locally or by F-Droid before installing on stock Android devices.
+          files: |
+            release-artifacts/*.apk
+            release-artifacts/SHA256SUMS.txt

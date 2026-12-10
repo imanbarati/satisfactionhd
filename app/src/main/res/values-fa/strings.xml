@@ -1,0 +1,153 @@
+<resources>
+    <string name="app_name">EchoPulse</string>
+
+    <!-- Navigation -->
+    <string name="nav_archive">کاوش</string>
+    <string name="nav_radio">پخش زنده</string>
+    <string name="nav_catalog">همگام</string>
+    <string name="nav_vault">کتابخانه</string>
+    <string name="nav_profile">پروفایل</string>
+
+    <!-- Archive Screen -->
+    <string name="archive_hero_eyebrow">استودیو صوتی آزاد ECHOPULSE</string>
+    <string name="archive_hero_title">موسیقی آزاد را بشنوید و بسازید</string>
+    <string name="archive_hero_subtitle">آرشیو رایگان بی‌افت کیفیت، PeerTube، رادیو زنده، لیست M3U، اکولایزر DSP، متن هماهنگ و همگام‌سازی چند گوشی.</string>
+    <string name="search_archive_placeholder">جستجوی هنرمند، کنسرت یا آلبوم…</string>
+    <string name="archive_collections_header">مجموعه‌های آرشیو آزاد</string>
+    <string name="archive_releases_header">آثار آرشیو آزاد</string>
+    <string name="archive_loading">در حال بارگذاری آرشیو آزاد…</string>
+    <string name="archive_empty_title">موردی در آرشیو یافت نشد</string>
+    <string name="archive_empty_subtitle">نام هنرمند یا مجموعه دیگری را امتحان کنید.</string>
+    <string name="retry_action">تلاش مجدد</string>
+    <string name="clear_search">پاک کردن جستجو</string>
+    <string name="voice_search_desc">جستجوی صوتی</string>
+    <string name="language_picker_title">زبان / Language / 语言</string>
+    <string name="explore_tab_archive">آرشیو آزاد</string>
+    <string name="explore_tab_charts">بیلبورد و برترین‌ها</string>
+    <string name="charts_loading">در حال دریافت جدول‌های برترین موسیقی…</string>
+    <string name="charts_empty_title">موردی در جدول یافت نشد</string>
+    <string name="charts_empty_subtitle">کشور یا نوع جدول را تغییر دهید.</string>
+
+    <!-- Streams Hub -->
+    <string name="radio_header_eyebrow">وب آزاد، PEERTUBE، M3U و رادیو</string>
+    <string name="radio_header_title">استریم‌ها و منابع دلخواه</string>
+    <string name="radio_header_subtitle">پخش رادیوهای آزاد جهان، کانال‌های PeerTube، لیست‌های M3U یا ارسال لینک به YTDLnis.</string>
+    <string name="radio_search_placeholder">جستجوی ایستگاه، سبک یا کشور…</string>
+    <string name="radio_direct_url_label">پخش لینک مستقیم / وب / Xitter</string>
+    <string name="radio_direct_url_hint">https://… (.mp3, .flac, .m3u8, PeerTube)</string>
+    <string name="radio_play_url_action">پخش</string>
+    <string name="radio_loading">در حال یافتن ایستگاه‌های رادیویی…</string>
+    <string name="radio_empty_title">ایستگاهی یافت نشد</string>
+    <string name="radio_empty_subtitle">سبک‌هایی مانند جاز، کلاسیک یا امبینت را امتحان کنید.</string>
+    <string name="source_tab_radio">رادیو FM</string>
+    <string name="source_tab_podcasts">پادکست‌ها</string>
+    <string name="source_tab_satellite">ماهواره و استارلینک</string>
+    <string name="source_tab_peertube">PeerTube</string>
+    <string name="source_tab_m3u">M3U و وب</string>
+    <string name="fm_tuner_badge">تیونر رادیو FM / DAB+</string>
+    <string name="fm_tuner_ready_title">اسکن خودکار یا یک ایستگاه را انتخاب کنید</string>
+    <string name="fm_seek_prev_desc">جستجوی ایستگاه قبلی</string>
+    <string name="fm_seek_next_desc">جستجوی ایستگاه بعدی</string>
+    <string name="fm_scan_action">اسکن خودکار</string>
+    <string name="fm_presets_header">حافظه سریع رادیو (۱ تا ۶)</string>
+    <string name="podcast_search_placeholder">جستجوی پادکست‌ها و برنامه‌های جهان…</string>
+    <string name="sat_hub_eyebrow">مرکز استارلینک، ماهواره‌های کوچک و مدار</string>
+    <string name="sat_live_audio_header">صدای زنده فضایی و ماهواره‌ای</string>
+    <string name="sat_constellations_header">منظومه‌های ماهواره‌ای زنده (CelesTrak)</string>
+    <string name="peertube_search_placeholder">جستجوی موسیقی در PeerTube…</string>
+    <string name="m3u_import_url_label">وارد کردن لینک لیست M3U / M3U8</string>
+    <string name="m3u_import_file_action">باز کردن فایل محلی .m3u</string>
+    <string name="ytdlnis_bridge_title">پل ارتباطی YTDLnis</string>
+    <string name="ytdlnis_bridge_subtitle">لینک‌های وب، PeerTube یا Xitter را مستقیم به YTDLnis بفرستید و پس از دانلود در کتابخانه پخش کنید.</string>
+    <string name="ytdlnis_send_action">ارسال لینک به YTDLnis</string>
+    <string name="ytdlnis_get_action">دریافت YTDLnis (گیت‌هاب)</string>
+
+    <!-- Release Detail -->
+    <string name="release_play_all">پخش کامل آلبوم</string>
+    <string name="release_tracks_header">فایل‌های صوتی آرشیو</string>
+    <string name="release_loading_tracks">در حال بررسی فهرست صوتی…</string>
+    <string name="release_no_audio_files">فایل صوتی قابل پخش در این مورد یافت نشد.</string>
+    <string name="release_back_desc">بازگشت</string>
+    <string name="release_bookmark_desc">نشان کردن قطعه</string>
+    <string name="release_remove_bookmark_desc">حذف از نشان‌شده‌ها</string>
+    <string name="track_download_offline_desc">ذخیره آفلاین</string>
+    <string name="track_add_playlist_desc">افزودن به پلی‌لیست</string>
+    <string name="track_add_queue_desc">افزودن به صف پخش</string>
+
+    <!-- Sync & Catalog -->
+    <string name="sync_header_eyebrow">همگام‌سازی چند گوشی در وای‌فای</string>
+    <string name="sync_header_title">اتاق همگام‌سازی JamSync</string>
+    <string name="sync_header_subtitle">پخش موسیقی را روی چند گوشی متصل به یک وای‌فای یا هات‌اسپات به‌صورت زنده همگام کنید.</string>
+    <string name="sync_host_start">ساخت اتاق میزبان</string>
+    <string name="sync_host_stop">توقف همگام‌سازی</string>
+    <string name="sync_join_action">پیوستن به اتاق</string>
+    <string name="sync_nearby_header">گوشی‌های نزدیک در وای‌فای</string>
+    <string name="catalog_header_title">کاتالوگ آزاد موسیقی</string>
+    <string name="catalog_header_subtitle">جستجو در دانشنامه آزاد MusicBrainz و تطبیق سریع با آرشیو صوتی.</string>
+    <string name="catalog_search_placeholder">جستجوی آهنگ، هنرمند یا MBID…</string>
+    <string name="catalog_find_in_archive">جستجو در آرشیو آزاد</string>
+    <string name="catalog_empty_title">جستجو در کاتالوگ آزاد</string>
+    <string name="catalog_empty_subtitle">شناسه‌ها، سال انتشار و اطلاعات میلیون‌ها قطعه موسیقی را بررسی کنید.</string>
+
+    <!-- SoundSpace Profile -->
+    <string name="profile_eyebrow">پروفایل موسیقی SOUNDSPACE</string>
+    <string name="profile_title">فضای موسیقی من</string>
+    <string name="profile_share_action">اشتراک کارت پروفایل</string>
+    <string name="profile_import_action">وارد کردن کارت دوست</string>
+    <string name="profile_anthem_header">آهنگ شاخص پروفایل</string>
+    <string name="profile_set_anthem_current">انتخاب آهنگ فعلی به عنوان شاخص</string>
+    <string name="profile_top_tracks_header">۸ قطعه برتر من</string>
+    <string name="profile_stats_header">آمار شنیداری</string>
+
+    <!-- Vault Screen -->
+    <string name="vault_header_title">کتابخانه شخصی</string>
+    <string name="vault_import_local">افزودن فایل</string>
+    <string name="vault_import_folder">اسکن پوشه</string>
+    <string name="vault_tab_local">محلی</string>
+    <string name="vault_tab_playlists">پلی‌لیست</string>
+    <string name="vault_tab_offline">آفلاین</string>
+    <string name="vault_tab_saved">نشان‌شده</string>
+    <string name="vault_tab_recent">اخیر</string>
+    <string name="vault_create_playlist">پلی‌لیست جدید</string>
+    <string name="vault_local_empty_title">کتابخانه محلی خالی است</string>
+    <string name="vault_local_empty_subtitle">فایل‌های صوتی را انتخاب کنید یا کل یک پوشه موسیقی (MP3, FLAC, OGG, WAV, M4A) را اسکن کنید.</string>
+    <string name="vault_playlists_empty_title">پلی‌لیستی ساخته نشده است</string>
+    <string name="vault_playlists_empty_subtitle">پلی‌لیست بسازید و آرشیو آزاد، PeerTube، فایل‌های محلی و رادیو را ترکیب کنید.</string>
+    <string name="vault_offline_empty_title">قطعه آفلاینی ذخیره نشده</string>
+    <string name="vault_offline_empty_subtitle">برای گوش دادن بدون اینترنت روی دکمه ذخیره آفلاین هر قطعه بزنید.</string>
+    <string name="vault_saved_empty_title">قطعه‌ای نشان نشده است</string>
+    <string name="vault_saved_empty_subtitle">قطعات مورد علاقه خود را برای دسترسی سریع نشان کنید.</string>
+    <string name="vault_recent_empty_title">تاریخچه پخش خالی است</string>
+    <string name="vault_recent_empty_subtitle">آهنگ‌هایی که پخش می‌کنید در این بخش ثبت می‌شوند.</string>
+    <string name="vault_clear_history">پاک کردن تاریخچه</string>
+    <string name="vault_delete_desc">حذف قطعه</string>
+
+    <!-- Settings / Quality -->
+    <string name="quality_lossless_label">اولویت کیفیت بی‌افت FLAC</string>
+    <string name="quality_stream_label">پخش سریع MP3/OGG</string>
+    <string name="toggle_theme_desc">تغییر پوسته تیره و روشن</string>
+
+    <!-- Player Controls -->
+    <string name="player_now_playing">در حال پخش</string>
+    <string name="player_play_desc">پخش</string>
+    <string name="player_pause_desc">مکث</string>
+    <string name="player_next_desc">قطعه بعدی</string>
+    <string name="player_previous_desc">قطعه قبلی</string>
+    <string name="player_rewind_15_desc">۱۵ ثانیه به عقب</string>
+    <string name="player_forward_15_desc">۱۵ ثانیه به جلو</string>
+    <string name="player_shuffle_desc">پخش تصادفی</string>
+    <string name="player_repeat_desc">حالت تکرار</string>
+    <string name="player_collapse_desc">کوچک کردن پخش‌کننده</string>
+    <string name="player_queue_header">صف پخش بعدی</string>
+    <string name="player_dsp_header">اکولایزر و DSP حرفه‌ای</string>
+    <string name="player_lyrics_header">متن هماهنگ</string>
+    <string name="player_sleep_timer">تایمر خواب</string>
+    <string name="player_ab_loop">تکرار بازه A–B</string>
+    <string name="player_buffering">در حال بارگذاری صدا…</string>
+    <string name="player_source_local">فایل محلی</string>
+    <string name="player_source_offline">ذخیره آفلاین</string>
+    <string name="player_source_radio">پخش زنده</string>
+    <string name="player_source_archive">آرشیو آزاد</string>
+    <string name="cover_art_desc">کاور آلبوم</string>
+    <string name="hero_banner_desc">استودیو آنالوگ نگهداری موسیقی</string>
+</resources>

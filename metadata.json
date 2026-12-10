@@ -1,0 +1,6 @@
+{
+  "name": "EchoPulse",
+  "description": "Free open-source music and media studio for Internet Archive, PeerTube, live radio, M3U streams, local folders, DSP equalizer, synced lyrics, MySpace-style music profiles, and multi-phone Wi-Fi playback sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

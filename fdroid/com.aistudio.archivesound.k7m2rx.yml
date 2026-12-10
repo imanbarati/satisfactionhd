@@ -1,0 +1,26 @@
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: EchoPulse Contributors
+SourceCode: https://github.com/YOUR_GITHUB_USER/EchoPulse
+IssueTracker: https://github.com/YOUR_GITHUB_USER/EchoPulse/issues
+
+AutoName: EchoPulse
+
+RepoType: git
+Repo: https://github.com/YOUR_GITHUB_USER/EchoPulse.git
+
+Builds:
+  - versionName: '1.0'
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - yes
+    prebuild:
+      - sed -i '/google\.services/d;/GoogleServicesPlugin/d;/googleServices/d' build.gradle.kts ../build.gradle.kts
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '1.0'
+CurrentVersionCode: 1

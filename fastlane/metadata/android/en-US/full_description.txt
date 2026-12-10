@@ -1,0 +1,11 @@
+EchoPulse is a free, open-source Android music and media player built with TalkBack accessibility, studio DSP audio processing, and zero proprietary tracking.
+
+Features:
+- Open Music Archives: Stream and preserve lossless FLAC/MP3/OGG audio from the Internet Archive.
+- PeerTube & Custom Sources: Search federated PeerTube music channels, import M3U/M3U8 playlists from URLs or local files, stream global open radio stations, and bridge web links to YTDLnis.
+- Local Device Vault: Import individual audio files or recursively scan entire folders using Android's zero-permission Storage Access Framework.
+- Audiophile Studio DSP: 5-band hardware equalizer with presets, bass boost, archival preamp loudness gain, playback speed & pitch tuning, skip silence, A-B loop repeater, and fade-out sleep timer.
+- Synced Lyrics & Background Playback: Auto-scrolling synced lyrics via LRCLIB and full Media3 MediaSessionService lockscreen, notification, and Bluetooth controls.
+- JamSync Multi-Phone Wi-Fi Sync: Sync playback across multiple phones on the same Wi-Fi or hotspot using local NSD discovery and peer-to-peer sockets.
+- SoundSpace Music Profile: Create and share a MySpace-inspired music profile card with your profile anthem, top tracks, and local listening stats.
+- Multilingual UI: English, Simplified Chinese (Mandarin), and Persian (Farsi with full RTL support).
