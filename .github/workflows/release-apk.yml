@@ -1,43 +1,145 @@
-name: Android APK — unsigned release
+name: Auto-Version & Release Unsigned Android APK
 
 on:
   push:
     branches:
       - main
+      - master
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type (patch, minor, major, or custom)"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      custom_version:
+        description: "Custom semantic version without leading v (only used when bump=custom, e.g. 2.0.0)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-unsigned-auto-release
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build unsigned release APK
+  build-and-release-unsigned-apk:
+    name: Auto-Version & Build Unsigned APK
     runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip release]') && github.actor != 'github-actions[bot]'"
+
     steps:
-      - name: Check out source
+      - name: Checkout repository with full tag history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Set up Java
+      - name: Compute automatic semantic version & versionCode
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force || true
+
+          # Find highest existing semver tag vMAJOR.MINOR.PATCH (default 1.0.0)
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+          if [ -z "$LATEST_TAG" ]; then
+            LATEST_TAG="v1.0.0"
+          fi
+
+          BASE_VER="${LATEST_TAG#v}"
+          IFS='.' read -r CUR_MAJOR CUR_MINOR CUR_PATCH <<< "$BASE_VER"
+          CUR_MAJOR=${CUR_MAJOR:-1}
+          CUR_MINOR=${CUR_MINOR:-0}
+          CUR_PATCH=${CUR_PATCH:-0}
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            # Explicit tag push (e.g. v1.2.3)
+            TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG#v}"
+            IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${VERSION_NAME%%-*}"
+            NEW_MAJOR=${NEW_MAJOR:-1}
+            NEW_MINOR=${NEW_MINOR:-0}
+            NEW_PATCH=${NEW_PATCH:-0}
+          else
+            BUMP="${{ github.event.inputs.bump || 'patch' }}"
+            CUSTOM="${{ github.event.inputs.custom_version || '' }}"
+            if [ "$BUMP" = "custom" ] && [ -n "$CUSTOM" ]; then
+              VERSION_NAME="${CUSTOM#v}"
+              IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${VERSION_NAME%%-*}"
+              NEW_MAJOR=${NEW_MAJOR:-1}
+              NEW_MINOR=${NEW_MINOR:-0}
+              NEW_PATCH=${NEW_PATCH:-0}
+            elif [ "$BUMP" = "major" ]; then
+              NEW_MAJOR=$((CUR_MAJOR + 1))
+              NEW_MINOR=0
+              NEW_PATCH=0
+              VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
+            elif [ "$BUMP" = "minor" ]; then
+              NEW_MAJOR=$CUR_MAJOR
+              NEW_MINOR=$((CUR_MINOR + 1))
+              NEW_PATCH=0
+              VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
+            else
+              # Default automatic patch bump on every push to main/master
+              NEW_MAJOR=$CUR_MAJOR
+              NEW_MINOR=$CUR_MINOR
+              NEW_PATCH=$((CUR_PATCH + 1))
+              VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
+            fi
+            TAG="v${VERSION_NAME}"
+
+            # Guard against duplicate tag if somehow already present
+            while git rev-parse "$TAG" >/dev/null 2>&1; do
+              NEW_PATCH=$((NEW_PATCH + 1))
+              VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
+              TAG="v${VERSION_NAME}"
+            done
+          fi
+
+          # Monotonically increasing Android versionCode (MAJOR*100000 + MINOR*1000 + PATCH)
+          SEMVER_CODE=$((NEW_MAJOR * 100000 + NEW_MINOR * 1000 + NEW_PATCH))
+          RUN_CODE=$((GITHUB_RUN_NUMBER))
+          if [ "$SEMVER_CODE" -lt "$RUN_CODE" ]; then
+            VERSION_CODE="$RUN_CODE"
+          else
+            VERSION_CODE="$SEMVER_CODE"
+          fi
+          if [ "$VERSION_CODE" -lt 1 ]; then
+            VERSION_CODE=1
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Computed release: tag=${TAG}, versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}"
+
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
 
-      - name: Provide the debug keystore the Gradle signing config expects
+      - name: Prepare debug keystore placeholder for Gradle evaluation
+        shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -keystore debug.keystore -storepass android \
@@ -45,55 +147,69 @@ jobs:
               -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Validate Android project
+      - name: Build unsigned release APK with auto-generated version
+        shell: bash
+        env:
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          rm -f my-upload-key.jks || true
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+
+          "$GRADLE_CMD" --no-daemon --stacktrace :app:assembleRelease \
+            -PappVersionCode="${APP_VERSION_CODE}" \
+            -PappVersionName="${APP_VERSION_NAME}"
+
+      - name: Package clean unsigned APK and SHA-256 checksums
         shell: bash
         run: |
-          test -f gradlew || { echo "::error::Gradle wrapper is missing"; exit 1; }
-          test -f app/build.gradle.kts || { echo "::error::app/build.gradle.kts is missing"; exit 1; }
-          chmod +x gradlew
-
-      - name: Build release APK without signing
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
-
-      - name: Collect APK and checksum
-        shell: bash
-        run: |
+          set -euo pipefail
           mkdir -p release-apks
-          find app/build/outputs/apk/release -type f -name '*.apk' -exec cp {} release-apks/med34-unsigned.apk \;
-          test -s release-apks/med34-unsigned.apk || { echo "::error::No release APK was produced"; exit 1; }
+          APK_SOURCE=$(find app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)
+          test -n "$APK_SOURCE" || { echo "::error::No release APK produced"; exit 1; }
+
+          OUT_APK="release-apks/med34-${{ steps.version.outputs.tag }}-unsigned.apk"
+          cp "$APK_SOURCE" "$OUT_APK"
+
+          # Guarantee APK is strictly unsigned (strip any META-INF signature entries if present)
+          zip -d "$OUT_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
+
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-apks
+          cat release-apks/SHA256SUMS.txt
 
-      - name: Upload APK artifact
+      - name: Upload unsigned APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: med34-unsigned-apk-${{ github.run_number }}
+          name: med34-${{ steps.version.outputs.tag }}-unsigned
           path: release-apks/*
           if-no-files-found: error
           retention-days: 30
 
-      - name: Name the GitHub Release
-        id: rel
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "title=med34 ${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=build-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-            echo "title=med34 automatic build ${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish GitHub Release
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      - name: Publish auto-versioned GitHub Release (Obtainium & FOSS ready)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.rel.outputs.tag }}
-          name: ${{ steps.rel.outputs.title }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: med34 ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          prerelease: ${{ steps.rel.outputs.prerelease == 'true' }}
+          draft: false
+          prerelease: false
           generate_release_notes: true
-          files: release-apks/*
+          body: |
+            ## med34 ${{ steps.version.outputs.tag }} (Unsigned FOSS Auto-Release)
+
+            - **Version Name:** `${{ steps.version.outputs.version_name }}`
+            - **Version Code:** `${{ steps.version.outputs.version_code }}`
+            - **Artifact:** `med34-${{ steps.version.outputs.tag }}-unsigned.apk`
+            - **Obtainium:** Add this GitHub repository URL in Obtainium for automatic version tracking.
+            - **Signing note:** This release APK is intentionally **unsigned** for reproducible FOSS builds (F-Droid / local user signing via `apksigner`).
+          files: |
+            release-apks/*.apk
+            release-apks/SHA256SUMS.txt
           fail_on_unmatched_files: true
