@@ -44,6 +44,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,7 +87,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private enum class SuperAppSection(val label: String) {
+enum class SuperAppSection(val label: String) {
     IPTV_ORG("One Channel"),
     READABLES("PDF/EPUB & Wiki"),
     ARCADE("Arcade & Ports"),
@@ -100,6 +101,7 @@ private val READABLE_SOURCES = listOf(
 )
 
 fun LazyListScope.superAppHubContent(
+    activeSection: SuperAppSection,
     appLanguage: AppLanguage,
     currentTrackId: String?,
     isPlaying: Boolean,
@@ -109,13 +111,14 @@ fun LazyListScope.superAppHubContent(
     onToggleBookmark: (PlayableTrack) -> Unit,
 ) {
     item(key = "superapp_hub_root") {
-        SuperAppHubCardHost(appLanguage, currentTrackId, isPlaying, bookmarkedIds, onPlayTracks, onExpandPlayer, onToggleBookmark)
+        SuperAppHubCardHost(activeSection, appLanguage, currentTrackId, isPlaying, bookmarkedIds, onPlayTracks, onExpandPlayer, onToggleBookmark)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuperAppHubCardHost(
+    activeSection: SuperAppSection,
     appLanguage: AppLanguage,
     currentTrackId: String?,
     isPlaying: Boolean,
@@ -126,7 +129,7 @@ private fun SuperAppHubCardHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var section by remember { mutableStateOf(SuperAppSection.IPTV_ORG) }
+    val section = activeSection
 
     // IPTV-Org State
     var selectedIptv by remember { mutableStateOf(EntertainmentHubEngine.IPTV_ORG_PRESETS.first()) }
@@ -220,22 +223,6 @@ private fun SuperAppHubCardHost(
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // SuperApp Sub-Mode Chips
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SuperAppSection.entries, key = { it.name }) { s ->
-                val icon = when (s) {
-                    SuperAppSection.IPTV_ORG -> Icons.Filled.LiveTv
-                    SuperAppSection.READABLES -> Icons.AutoMirrored.Filled.MenuBook
-                    SuperAppSection.ARCADE -> Icons.Filled.SportsEsports
-                }
-                FilterChip(
-                    selected = section == s, onClick = { section = s },
-                    label = { Text(s.label) }, leadingIcon = { Icon(icon, null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier.testTag("superapp_${s.name.lowercase()}")
-                )
-            }
-        }
-
         when (section) {
             SuperAppSection.IPTV_ORG -> {
                 StudioCard {

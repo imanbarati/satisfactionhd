@@ -147,7 +147,7 @@ fun StudioSearchBar(
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (enableVoice) VoiceSearchIconButton(onVoiceText = { onValueChange(it); onSearch() })
+                if (enableVoice) VoiceSearchIconButton(prompt = placeholder, onResult = { onValueChange(it); onSearch() })
                 if (value.isNotEmpty()) {
                     IconButton(onClick = { onValueChange(""); onClear?.invoke() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Clear search")

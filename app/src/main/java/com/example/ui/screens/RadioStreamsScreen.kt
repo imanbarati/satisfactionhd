@@ -151,9 +151,9 @@ fun RadioStreamsScreen(
                         tunedStationSubtitle = uiState.fmTunedStationSubtitle, isPlaying = isPlaying, isScanning = uiState.isFmScanning,
                         hardwareStatus = uiState.radioHardwareStatus, presets = fmPresets,
                         onStepFrequency = viewModel::stepFmFrequency, onSetFrequency = viewModel::setFmFrequency,
-                        onSeekPrev = viewModel::seekPrevFmStation, onSeekNext = viewModel::seekNextFmStation,
+                        onSeekPrevStation = viewModel::seekPrevFmStation, onSeekNextStation = viewModel::seekNextFmStation,
                         onAutoScan = viewModel::autoScanFmBand, onTogglePlayPause = viewModel::togglePlayPause,
-                        onToggleSpeaker = viewModel::toggleRadioSpeakerOutput, onQuickSleepTimer = { viewModel.setSleepTimerMinutes(30) },
+                        onToggleSpeakerOutput = viewModel::toggleRadioSpeakerOutput, onQuickSleepTimer = { viewModel.setSleepTimerMinutes(30) },
                         onLaunchSamsungFm = viewModel::launchSamsungFmChip, onSelectPreset = viewModel::selectFmPreset,
                         onPinCurrentToSlot = viewModel::pinCurrentToFmSlot, onClearPresetSlot = viewModel::clearFmPresetSlot,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -162,7 +162,7 @@ fun RadioStreamsScreen(
                 item(key = "radio_search") {
                     StudioSearchBar(
                         value = uiState.radioSearchQuery, onValueChange = viewModel::updateRadioSearchQuery,
-                        placeholder = stringResource(R.string.radio_search_hint),
+                        placeholder = stringResource(R.string.radio_search_placeholder),
                         onSearch = { focus.clearFocus(); viewModel.loadRadioStations() },
                         onClear = viewModel::loadRadioStations, testTag = "radio_search_input",
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -190,10 +190,10 @@ fun RadioStreamsScreen(
             StreamSourceTab.PODCASTS -> podcastsTabItems(
                 podcastQuery = uiState.podcastSearchQuery, customRssInput = uiState.customRssInput,
                 podcastsState = uiState.podcastsState, subscribedPodcasts = subscribedPodcasts,
-                selectedPodcast = uiState.selectedPodcast, podcastEpisodesState = uiState.podcastEpisodesState,
+                selectedPodcast = uiState.selectedPodcast, episodesState = uiState.podcastEpisodesState,
                 bookmarkedIds = bookmarkedIds, offlineIds = offlineIds, downloadingProgress = uiState.downloadingTrackProgress,
                 currentTrackId = currentTrackId, isPlaying = isPlaying, focusManager = focus,
-                onQueryChange = viewModel::updatePodcastQuery, onSearch = viewModel::searchPodcasts,
+                onPodcastQueryChange = viewModel::updatePodcastQuery, onSearchPodcasts = viewModel::searchPodcasts,
                 onCustomRssChange = viewModel::updateCustomRssInput, onLoadCustomRss = viewModel::loadCustomPodcastRss,
                 onOpenPodcast = viewModel::openPodcast, onClosePodcast = viewModel::closePodcast,
                 onToggleSubscribe = viewModel::togglePodcastSubscription, onPlayTracks = viewModel::playTracks,
@@ -202,12 +202,12 @@ fun RadioStreamsScreen(
                 onToggleBookmark = viewModel::toggleBookmark
             )
 
-            StreamSourceTab.SATELLITE -> satelliteHubTabItems(
-                selectedGroup = uiState.selectedSatelliteGroup, filterQuery = uiState.satelliteFilterQuery,
+            StreamSourceTab.SATELLITE -> satelliteHubItems(
+                selectedGroup = uiState.selectedSatelliteGroup, satelliteFilterQuery = uiState.satelliteFilterQuery,
                 satellitesState = uiState.satellitesState, hardwareStatus = uiState.radioHardwareStatus,
                 currentTrackId = currentTrackId, isPlaying = isPlaying, context = context,
-                onSelectGroup = viewModel::selectSatelliteGroup, onFilterChange = viewModel::updateSatelliteFilter,
-                onRetry = viewModel::loadSatellites, onPlayTrack = { viewModel.playTracks(listOf(it), 0) }
+                onSelectGroup = viewModel::selectSatelliteGroup, onFilterQueryChange = viewModel::updateSatelliteFilter,
+                onRetrySatellites = viewModel::loadSatellites, onPlaySatAudio = viewModel::playTracks
             )
 
             StreamSourceTab.NAS_TV -> {
@@ -239,7 +239,7 @@ fun RadioStreamsScreen(
                 item(key = "pt_search") {
                     StudioSearchBar(
                         value = uiState.peerTubeQuery, onValueChange = viewModel::updatePeerTubeQuery,
-                        placeholder = stringResource(R.string.peertube_search_hint),
+                        placeholder = stringResource(R.string.peertube_search_placeholder),
                         onSearch = { focus.clearFocus(); viewModel.searchPeerTube() },
                         onClear = { viewModel.searchPeerTube("") }, testTag = "peertube_search_input",
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -267,7 +267,7 @@ fun RadioStreamsScreen(
             StreamSourceTab.M3U_WEB -> {
                 item(key = "direct_url") {
                     StudioCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text(stringResource(R.string.radio_direct_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.radio_direct_url_label), style = MaterialTheme.typography.titleMedium)
                         Text("Paste any HTTP/HLS audio/video stream or shared X/Xitter/web media URL.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(value = uiState.directStreamUrlInput, onValueChange = viewModel::updateDirectStreamUrl, placeholder = { Text("https://… (.mp3, .flac, .mp4, .m3u8)") }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag("direct_url_input"))

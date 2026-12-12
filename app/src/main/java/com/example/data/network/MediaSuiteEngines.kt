@@ -81,51 +81,53 @@ object AdBlockDnsEngine {
         _status.update { it.copy(blockedCount = it.blockedCount + 1, lastBlockedHost = host) }
     }
 
-    val dns: Dns = Dns { hostname ->
-        if (isHostBlocked(hostname)) {
-            recordBlock(hostname)
-            throw UnknownHostException("Blocked by med34 uBlock Shield: $hostname")
-        }
-        val provider = _status.value.provider
-        val dohUrl = provider.dohUrl
-        if (dohUrl == null || isLocalOrIp(hostname)) return@Dns Dns.SYSTEM.lookup(hostname)
+    val dns: Dns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            if (isHostBlocked(hostname)) {
+                recordBlock(hostname)
+                throw UnknownHostException("Blocked by EchoPulse uBlock Shield: $hostname")
+            }
+            val provider = _status.value.provider
+            val dohUrl = provider.dohUrl
+            if (dohUrl == null || isLocalOrIp(hostname)) return Dns.SYSTEM.lookup(hostname)
 
-        val now = System.currentTimeMillis()
-        dohCache[hostname]?.takeIf { now - it.first < 300_000L }?.let { return@Dns it.second }
+            val now = System.currentTimeMillis()
+            dohCache[hostname]?.takeIf { now - it.first < 300_000L }?.let { return it.second }
 
-        val resolved = runCatching {
-            val req = Request.Builder()
-                .url("$dohUrl?name=${Uri.encode(hostname)}&type=A")
-                .header("Accept", "application/dns-json")
-                .build()
-            dohClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val answers = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Answer") ?: return@use null
-                val ips = buildList {
-                    for (i in 0 until answers.length()) {
-                        val a = answers.optJSONObject(i) ?: continue
-                        if (a.optInt("type") == 1) {
-                            val data = a.optString("data")
-                            if (data == "0.0.0.0") {
-                                recordBlock(hostname)
-                                throw UnknownHostException("Blocked by ${provider.label}: $hostname")
+            val resolved = runCatching {
+                val req = Request.Builder()
+                    .url("$dohUrl?name=${Uri.encode(hostname)}&type=A")
+                    .header("Accept", "application/dns-json")
+                    .build()
+                dohClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val answers = JSONObject(resp.body?.string().orEmpty()).optJSONArray("Answer") ?: return@use null
+                    val ips = buildList {
+                        for (i in 0 until answers.length()) {
+                            val a = answers.optJSONObject(i) ?: continue
+                            if (a.optInt("type") == 1) {
+                                val data = a.optString("data")
+                                if (data == "0.0.0.0") {
+                                    recordBlock(hostname)
+                                    throw UnknownHostException("Blocked by ${provider.label}: $hostname")
+                                }
+                                runCatching { InetAddress.getByName(data) }.getOrNull()?.let(::add)
                             }
-                            runCatching { InetAddress.getByName(data) }.getOrNull()?.let(::add)
                         }
                     }
+                    ips.takeIf { it.isNotEmpty() }
                 }
-                ips.takeIf { it.isNotEmpty() }
+            }.getOrElse { ex ->
+                if (ex is UnknownHostException && ex.message?.contains("Blocked") == true) throw ex
+                null
             }
-        }.getOrElse { ex ->
-            if (ex is UnknownHostException && ex.message?.contains("Blocked") == true) throw ex
-            null
-        }
 
-        if (resolved != null) {
-            dohCache[hostname] = now to resolved
-            resolved
-        } else {
-            Dns.SYSTEM.lookup(hostname)
+            return if (resolved != null) {
+                dohCache[hostname] = now to resolved
+                resolved
+            } else {
+                Dns.SYSTEM.lookup(hostname)
+            }
         }
     }
 
@@ -138,7 +140,7 @@ object AdBlockDnsEngine {
                 .request(req)
                 .protocol(Protocol.HTTP_1_1)
                 .code(451)
-                .message("Blocked by med34 uBlock DNS Shield")
+                .message("Blocked by EchoPulse uBlock DNS Shield")
                 .body("Blocked tracker/ad host: $host".toResponseBody("text/plain".toMediaType()))
                 .build()
         }
@@ -309,7 +311,7 @@ object NasMediaClient {
     }
 
     private fun fetchSubsonic(client: OkHttpClient, base: String, user: String, pass: String): List<PlayableTrack> {
-        val auth = "u=${Uri.encode(user)}&p=${Uri.encode(pass)}&v=1.16.1&c=med34&f=json"
+        val auth = "u=${Uri.encode(user)}&p=${Uri.encode(pass)}&v=1.16.1&c=EchoPulse&f=json"
         val req = Request.Builder().url("$base/rest/getRandomSongs?$auth&size=50").build()
         return client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("Subsonic returned HTTP ${resp.code}")

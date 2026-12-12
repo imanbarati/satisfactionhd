@@ -48,6 +48,7 @@ import com.example.sync.MultiPhoneSyncEngine
 import com.example.sync.MultiPhoneSyncState
 import com.example.sync.SyncFrame
 import com.example.sync.SyncRole
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -65,7 +66,7 @@ import kotlin.math.abs
 import kotlin.math.round
 
 enum class AppDestination { ARCHIVE, RADIO, SYNC, VAULT, PROFILE }
-enum class ExploreTab { ARCHIVE, CHARTS, SUPERAPP }
+enum class ExploreTab { ARCHIVE, CHARTS, TV, BOOKS, ARCADE }
 enum class StreamSourceTab { RADIO, PODCASTS, SATELLITE, NAS_TV, PEERTUBE, M3U_WEB }
 enum class VaultTab { LOCAL, PLAYLISTS, OFFLINE, SAVED, RECENT }
 
@@ -202,7 +203,7 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
         refreshRadioHardwareStatus()
     }
 
-    private fun launchKeyed(key: String, block: suspend () -> Unit) {
+    private fun launchKeyed(key: String, block: suspend CoroutineScope.() -> Unit) {
         jobs[key]?.cancel()
         jobs[key] = viewModelScope.launch { block() }
     }
@@ -255,6 +256,14 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectExploreTab(tab: ExploreTab) {
         _uiState.update { it.copy(selectedExploreTab = tab) }
+        val spoken = when (tab) {
+            ExploreTab.ARCHIVE -> "Open Music Archive"
+            ExploreTab.CHARTS -> "Billboards and Charts"
+            ExploreTab.TV -> "One Channel Live TV and IPTV-Org"
+            ExploreTab.BOOKS -> "Books, PDF, EPUB, and Open-Pedia"
+            ExploreTab.ARCADE -> "Arcade and Game Ports"
+        }
+        announce(spoken)
         if (tab == ExploreTab.CHARTS && _uiState.value.chartsState is AsyncState.Idle) loadCharts()
     }
 

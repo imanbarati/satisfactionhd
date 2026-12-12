@@ -392,8 +392,8 @@ fun FullNowPlayingOverlay(
                                     .semantics { contentDescription = "Audio visualizer: ${visualizerMode.label}. Double tap to switch." }.testTag("studio_visualizer_toggle")
                             ) {
                                 AnimatedContent(visualizerMode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "viz") { mode ->
-                                    if (mode == VisualizerMode.SPECTRUM_WAVE) StudioSpectrumWaveCanvas(playbackState.isPlaying, Modifier.fillMaxSize().padding(12.dp, 8.dp))
-                                    else ReelToReelTapeDeckCanvas(playbackState.isPlaying, Modifier.fillMaxSize().padding(10.dp, 6.dp))
+                                    if (mode == VisualizerMode.SPECTRUM_WAVE) StudioSpectrumWaveCanvas(isPlaying = playbackState.isPlaying, modifier = Modifier.fillMaxSize().padding(12.dp, 8.dp))
+                                    else ReelToReelTapeDeckCanvas(isPlaying = playbackState.isPlaying, modifier = Modifier.fillMaxSize().padding(10.dp, 6.dp))
                                 }
                             }
                         }

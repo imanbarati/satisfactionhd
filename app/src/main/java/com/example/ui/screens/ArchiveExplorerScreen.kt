@@ -21,25 +21,34 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,33 +130,92 @@ fun ArchiveExplorerScreen(
                 ArchiveHeroCard(totalFound, preferLossless, isDarkTheme, onToggleLossless, onToggleTheme, onOpenLanguagePicker, Modifier.padding(horizontal = 16.dp))
             }
 
+            // Open, front-and-center SuperApp Pillars: Live TV, Books & PDF, Arcade & Ports + Music & Charts
             item(key = "explore_mode_switcher") {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    ExploreTab.entries.forEachIndexed { idx, tab ->
-                        val label = when (tab) {
-                            ExploreTab.ARCHIVE -> stringResource(R.string.explore_tab_archive)
-                            ExploreTab.CHARTS -> stringResource(R.string.explore_tab_charts)
-                            ExploreTab.SUPERAPP -> "TV · Books · Arcade"
-                        }
-                        SegmentedButton(
-                            selected = selectedExploreTab == tab,
-                            onClick = { onSelectExploreTab(tab) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, ExploreTab.entries.size),
-                            modifier = Modifier.testTag("explore_tab_${tab.name.lowercase()}")
-                        ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SuperAppPillarTile(
+                            title = "Live TV",
+                            subtitle = "IPTV-Org",
+                            icon = Icons.Filled.LiveTv,
+                            selected = selectedExploreTab == ExploreTab.TV,
+                            onClick = { onSelectExploreTab(ExploreTab.TV) },
+                            testTag = "explore_tab_tv",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SuperAppPillarTile(
+                            title = "Books",
+                            subtitle = "PDF · EPUB",
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            selected = selectedExploreTab == ExploreTab.BOOKS,
+                            onClick = { onSelectExploreTab(ExploreTab.BOOKS) },
+                            testTag = "explore_tab_books",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SuperAppPillarTile(
+                            title = "Arcade",
+                            subtitle = "Games · Ports",
+                            icon = Icons.Filled.SportsEsports,
+                            selected = selectedExploreTab == ExploreTab.ARCADE,
+                            onClick = { onSelectExploreTab(ExploreTab.ARCADE) },
+                            testTag = "explore_tab_arcade",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SuperAppWideTabChip(
+                            label = stringResource(R.string.explore_tab_archive),
+                            icon = Icons.Filled.Album,
+                            selected = selectedExploreTab == ExploreTab.ARCHIVE,
+                            onClick = { onSelectExploreTab(ExploreTab.ARCHIVE) },
+                            testTag = "explore_tab_archive",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SuperAppWideTabChip(
+                            label = stringResource(R.string.explore_tab_charts),
+                            icon = Icons.Filled.EmojiEvents,
+                            selected = selectedExploreTab == ExploreTab.CHARTS,
+                            onClick = { onSelectExploreTab(ExploreTab.CHARTS) },
+                            testTag = "explore_tab_charts",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
 
             when (selectedExploreTab) {
-                ExploreTab.CHARTS -> chartsTabItems(
+                ExploreTab.CHARTS -> billboardsAndChartsItems(
                     selectedRegion = selectedChartRegion, selectedKind = selectedChartKind, chartsState = chartsState,
                     currentTrackId = currentTrackId, isPlaying = isPlaying, onSelectRegion = onSelectChartRegion,
                     onSelectKind = onSelectChartKind, onRetry = onRetryCharts, onPlayTracks = onPlayTracks,
                     onFindInPeerTube = onFindChartInPeerTube, onFindInArchive = onFindChartInArchive
                 )
 
-                ExploreTab.SUPERAPP -> superAppHubContent(
+                ExploreTab.TV -> superAppHubContent(
+                    activeSection = SuperAppSection.IPTV_ORG,
+                    appLanguage = appLanguage, currentTrackId = currentTrackId, isPlaying = isPlaying,
+                    bookmarkedIds = bookmarkedIds, onPlayTracks = onPlayTracks, onExpandPlayer = onExpandPlayer,
+                    onToggleBookmark = onToggleBookmark
+                )
+
+                ExploreTab.BOOKS -> superAppHubContent(
+                    activeSection = SuperAppSection.READABLES,
+                    appLanguage = appLanguage, currentTrackId = currentTrackId, isPlaying = isPlaying,
+                    bookmarkedIds = bookmarkedIds, onPlayTracks = onPlayTracks, onExpandPlayer = onExpandPlayer,
+                    onToggleBookmark = onToggleBookmark
+                )
+
+                ExploreTab.ARCADE -> superAppHubContent(
+                    activeSection = SuperAppSection.ARCADE,
                     appLanguage = appLanguage, currentTrackId = currentTrackId, isPlaying = isPlaying,
                     bookmarkedIds = bookmarkedIds, onPlayTracks = onPlayTracks, onExpandPlayer = onExpandPlayer,
                     onToggleBookmark = onToggleBookmark
@@ -157,7 +225,7 @@ fun ArchiveExplorerScreen(
                     item(key = "archive_search") {
                         StudioSearchBar(
                             value = searchQuery, onValueChange = onSearchQueryChange,
-                            placeholder = stringResource(R.string.archive_search_hint),
+                            placeholder = stringResource(R.string.search_archive_placeholder),
                             onSearch = { focus.clearFocus(); onSubmitSearch() },
                             onClear = onClearSearch, testTag = "archive_search_input",
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -202,8 +270,8 @@ private fun ArchiveHeroCard(
     onToggleLossless: () -> Unit, onToggleTheme: () -> Unit, onOpenLanguagePicker: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxWidth().height(152.dp).clip(RoundedCornerShape(20.dp))) {
-        Image(painterResource(R.drawable.img_hero_archive_1796898524087), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    Box(modifier = modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(20.dp))) {
+        Image(painterResource(R.drawable.img_archive_hero_1796898441487), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.85f)))))
         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -255,3 +323,101 @@ private fun ReleaseCard(release: ArchiveRelease, onClick: () -> Unit, modifier: 
         }
     }
 }
+
+@Composable
+private fun SuperAppPillarTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val container = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = content,
+        tonalElevation = if (selected) 4.dp else 1.dp,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .border(width = if (selected) 1.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(16.dp))
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                contentDescription = "$title, $subtitle"
+            }
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) content.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuperAppWideTabChip(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        contentColor = content,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .border(width = if (selected) 1.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                contentDescription = label
+            }
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
