@@ -69,8 +69,15 @@ data class PlaybackState(
     val errorMessage: String? = null,
 ) {
     val activeSubtitleText: String?
-        get() = SubtitleEngine.activeCueAt(subtitleCues, positionMs, subtitleDelayMs)?.text
+        get() = if (subtitleCues.isEmpty()) null else SubtitleEngine.activeCueAt(subtitleCues, positionMs, subtitleDelayMs)?.text
 }
+
+@Immutable
+data class ActiveTrackSummary(
+    val trackId: String? = null,
+    val isPlaying: Boolean = false,
+    val hasActiveTrack: Boolean = false,
+)
 
 class ArchivePlayerController(
     context: Context,
@@ -347,12 +354,16 @@ class ArchivePlayerController(
         positionJob?.cancel()
         positionJob = scope.launch {
             while (isActive) {
+                val snap = _state.value
                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                val dur = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: _state.value.durationMs
-                val a = _state.value.loopStartMs; val b = _state.value.loopEndMs
+                val dur = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: snap.durationMs
+                val a = snap.loopStartMs; val b = snap.loopEndMs
                 if (a != null && b != null && pos >= b) exoPlayer.seekTo(a)
-                _state.update { it.copy(positionMs = pos, durationMs = dur) }
-                delay(200L)
+                if (pos != snap.positionMs || dur != snap.durationMs) {
+                    _state.update { it.copy(positionMs = pos, durationMs = dur) }
+                }
+                val needsHighFreq = snap.subtitleCues.isNotEmpty() || (a != null && b != null)
+                delay(if (needsHighFreq) 250L else 850L)
             }
         }
     }

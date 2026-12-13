@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -62,16 +63,18 @@ fun StudioSpectrumWaveCanvas(
     secondaryColor: Color = MaterialTheme.colorScheme.secondary,
     modifier: Modifier = Modifier,
 ) {
-    val infinite = rememberInfiniteTransition(label = "studio_spectrum")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spectrum_wave_phase"
-    )
+    val phase = if (isPlaying) {
+        val infinite = rememberInfiniteTransition(label = "studio_spectrum")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "spectrum_wave_phase"
+        ).value
+    } else 0f
     val energy by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.16f,
         animationSpec = spring(
@@ -80,6 +83,11 @@ fun StudioSpectrumWaveCanvas(
         ),
         label = "spectrum_energy"
     )
+    val gradientBrush = remember(primaryColor, secondaryColor) {
+        Brush.horizontalGradient(
+            colors = listOf(primaryColor, Color(0xFFF3B768), secondaryColor)
+        )
+    }
 
     Canvas(modifier = modifier) {
         val barCount = 26
@@ -88,10 +96,6 @@ fun StudioSpectrumWaveCanvas(
         val centerY = size.height * 0.66f
         val maxUpper = size.height * 0.60f
         val maxLower = size.height * 0.28f
-
-        val gradientBrush = Brush.horizontalGradient(
-            colors = listOf(primaryColor, Color(0xFFF3B768), secondaryColor)
-        )
 
         for (i in 0 until barCount) {
             val norm = i.toFloat() / (barCount - 1).toFloat()
@@ -143,25 +147,32 @@ fun ReelToReelTapeDeckCanvas(
     inkColor: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier,
 ) {
-    val infinite = rememberInfiniteTransition(label = "tape_deck")
-    val spinAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "reel_spin"
-    )
-    val vuSwing by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "vu_swing"
-    )
+    val spinAngle: Float
+    val vuSwing: Float
+    if (isPlaying) {
+        val infinite = rememberInfiniteTransition(label = "tape_deck")
+        spinAngle = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "reel_spin"
+        ).value
+        vuSwing = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "vu_swing"
+        ).value
+    } else {
+        spinAngle = 0f
+        vuSwing = 0f
+    }
     val activeFactor by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessLow),

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +68,7 @@ import com.example.data.model.UserPlaylist
 import com.example.ui.VaultTab
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MetadataPill
+import com.example.ui.components.StudioSearchBar
 import com.example.ui.components.TrackListRow
 
 @Composable
@@ -120,6 +122,7 @@ fun PersonalVaultScreen(
     )
 
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var vaultSearchQuery by remember { mutableStateOf("") }
 
     if (showCreatePlaylistDialog) {
         CreatePlaylistDialog(
@@ -261,7 +264,7 @@ fun PersonalVaultScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*", "video/*")) },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -344,7 +347,22 @@ fun PersonalVaultScreen(
             }
         }
 
+        // Instant in-vault search bar across Local, Offline, Saved, Recent, and Playlists
+        item(key = "vault_search_bar") {
+            StudioSearchBar(
+                value = vaultSearchQuery,
+                onValueChange = { vaultSearchQuery = it },
+                placeholder = "Filter your vault by title, artist, album, or format…",
+                onSearch = {},
+                onClear = { vaultSearchQuery = "" },
+                testTag = "vault_search_input",
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
+        val q = vaultSearchQuery.trim()
         if (selectedTab == VaultTab.PLAYLISTS) {
+            val filteredPlaylists = if (q.isEmpty()) playlists else playlists.filter { it.name.contains(q, ignoreCase = true) }
             item(key = "create_playlist_bar") {
                 FilledTonalButton(
                     onClick = { showCreatePlaylistDialog = true },
@@ -361,18 +379,18 @@ fun PersonalVaultScreen(
                 }
             }
 
-            if (playlists.isEmpty()) {
+            if (filteredPlaylists.isEmpty()) {
                 item(key = "playlists_empty") {
                     EmptyStatePanel(
                         icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        title = stringResource(R.string.vault_playlists_empty_title),
-                        subtitle = stringResource(R.string.vault_playlists_empty_subtitle),
+                        title = if (q.isNotEmpty()) "No playlists match \"$q\"" else stringResource(R.string.vault_playlists_empty_title),
+                        subtitle = if (q.isNotEmpty()) "Clear the filter or create a new playlist." else stringResource(R.string.vault_playlists_empty_subtitle),
                         actionLabel = stringResource(R.string.vault_create_playlist),
                         onAction = { showCreatePlaylistDialog = true }
                     )
                 }
             } else {
-                items(playlists, key = { it.id }) { playlist ->
+                items(filteredPlaylists, key = { it.id }) { playlist ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -428,12 +446,15 @@ fun PersonalVaultScreen(
                 }
             }
         } else {
-            val activeTracks = when (selectedTab) {
+            val rawTracks = when (selectedTab) {
                 VaultTab.LOCAL -> localTracks
                 VaultTab.OFFLINE -> offlineTracks
                 VaultTab.SAVED -> bookmarkedTracks
                 VaultTab.RECENT -> recentTracks
                 VaultTab.PLAYLISTS -> emptyList()
+            }
+            val activeTracks = if (q.isEmpty()) rawTracks else rawTracks.filter { t ->
+                t.title.contains(q, true) || t.artist.contains(q, true) || t.album.contains(q, true) || t.format.contains(q, true)
             }
 
             if (activeTracks.isNotEmpty()) {
@@ -445,15 +466,29 @@ fun PersonalVaultScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
-                            onClick = { onPlayTracks(activeTracks, 0) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("vault_play_all_button")
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(text = "Play All (${activeTracks.size})")
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { onPlayTracks(activeTracks, 0) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("vault_play_all_button")
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(text = "Play All (${activeTracks.size})")
+                            }
+                            if (activeTracks.size > 1) {
+                                TextButton(
+                                    onClick = { onPlayTracks(activeTracks.shuffled(), 0) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("vault_shuffle_button")
+                                ) {
+                                    Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(text = "Shuffle")
+                                }
+                            }
                         }
 
                         if (selectedTab == VaultTab.RECENT) {

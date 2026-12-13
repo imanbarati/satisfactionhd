@@ -40,6 +40,7 @@ import com.example.data.network.AdBlockDnsEngine
 import com.example.data.network.NasMediaClient
 import com.example.data.network.NetworkModule
 import com.example.data.repository.ArchiveRepository
+import com.example.player.ActiveTrackSummary
 import com.example.player.ArchivePlayerController
 import com.example.player.DspState
 import com.example.player.HardwareRadioBridge
@@ -48,6 +49,7 @@ import com.example.sync.MultiPhoneSyncEngine
 import com.example.sync.MultiPhoneSyncState
 import com.example.sync.SyncFrame
 import com.example.sync.SyncRole
+import com.example.ui.effect.EntertainmentHubStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,6 +58,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -172,6 +176,11 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(ArchiveUiState())
     val uiState: StateFlow<ArchiveUiState> = _uiState.asStateFlow()
     val playbackState: StateFlow<PlaybackState> = playerController.state
+    val activeTrackSummary: StateFlow<ActiveTrackSummary> = playerController.state
+        .map { ActiveTrackSummary(it.currentTrack?.id, it.isPlaying, it.currentTrack != null) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ActiveTrackSummary())
+    val hubStore: EntertainmentHubStore = EntertainmentHubStore(application, viewModelScope)
     val dspState: StateFlow<DspState> = playerController.dspState
     val syncState: StateFlow<MultiPhoneSyncState> = syncEngine.state
     val adBlockStatus: StateFlow<AdBlockStatus> = AdBlockDnsEngine.status
@@ -436,6 +445,18 @@ class ArchiveViewModel(application: Application) : AndroidViewModel(application)
         try { playTracks(listOf(repository.resolvePeerTubeTrack(item)), 0); _uiState.update { it.copy(isPlayerExpanded = true) } }
         catch (e: Exception) { banner(e.localizedMessage ?: "Could not resolve PeerTube stream.") }
         finally { _uiState.update { it.copy(resolvingPeerTubeId = null) } }
+    }
+
+    fun savePeerTubeItem(item: PeerTubeItem) = viewModelScope.launch {
+        _uiState.update { it.copy(resolvingPeerTubeId = item.uuid) }
+        try {
+            val track = repository.resolvePeerTubeTrack(item)
+            toggleBookmark(track)
+        } catch (e: Exception) {
+            banner(e.localizedMessage ?: "Could not save PeerTube video.")
+        } finally {
+            _uiState.update { it.copy(resolvingPeerTubeId = null) }
+        }
     }
 
     fun updateM3uUrlInput(url: String) = _uiState.update { it.copy(m3uUrlInput = url) }

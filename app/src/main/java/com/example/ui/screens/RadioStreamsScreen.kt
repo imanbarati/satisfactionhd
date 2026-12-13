@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lan
@@ -84,7 +86,7 @@ private val RADIO_TAGS = listOf(
     "jazz" to "Jazz", "classical" to "Classical", "ambient" to "Ambient", "lofi" to "Lo-Fi",
     "electronic" to "Electronic", "persian" to "Farsi / Iran", "chinese" to "Mandarin / CN", "shortwave" to "Shortwave / AM"
 )
-private val PEERTUBE_TAGS = listOf("live concert", "lofi beats", "synthwave", "acoustic", "classical", "modular synth")
+private val PEERTUBE_TAGS = listOf("live concert", "tv show", "documentary", "lofi beats", "synthwave", "tech talk", "sci-fi", "acoustic")
 private const val YTDLNIS_PKG = "com.deniscerri.ytdl"
 private const val YTDLNIS_URL = "https://github.com/deniscerri/ytdlnis"
 
@@ -256,9 +258,16 @@ fun RadioStreamsScreen(
                     AsyncState.Idle, AsyncState.Loading -> item(key = "pt_load") { LoadingPanel("Searching PeerTube Sepia Search…") }
                     is AsyncState.Error -> item(key = "pt_err") { ErrorStatePanel(pt.message, { viewModel.searchPeerTube() }, Modifier.padding(horizontal = 16.dp)) }
                     is AsyncState.Success -> {
-                        if (pt.data.isEmpty()) item(key = "pt_empty") { EmptyStatePanel(Icons.Filled.SmartDisplay, "No PeerTube videos found", "Try live concert, acoustic, synthwave, or lofi.") }
+                        if (pt.data.isEmpty()) item(key = "pt_empty") { EmptyStatePanel(Icons.Filled.SmartDisplay, "No PeerTube videos found", "Try live concert, tv show, documentary, synthwave, or lofi.") }
                         else items(pt.data, key = { "${it.host}:${it.uuid}" }) { item ->
-                            PeerTubeCard(item, uiState.resolvingPeerTubeId == item.uuid, { viewModel.playPeerTubeItem(item) }, Modifier.padding(horizontal = 16.dp))
+                            PeerTubeCard(
+                                item = item,
+                                isResolving = uiState.resolvingPeerTubeId == item.uuid,
+                                isBookmarked = bookmarkedIds.contains("peertube:${item.host}:${item.uuid}"),
+                                onPlay = { viewModel.playPeerTubeItem(item) },
+                                onToggleSave = { viewModel.savePeerTubeItem(item) },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
                         }
                     }
                 }
@@ -368,7 +377,14 @@ private fun RadioStationRow(station: RadioStation, isCurrent: Boolean, isPlaying
 }
 
 @Composable
-private fun PeerTubeCard(item: PeerTubeItem, isResolving: Boolean, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+private fun PeerTubeCard(
+    item: PeerTubeItem,
+    isResolving: Boolean,
+    isBookmarked: Boolean,
+    onPlay: () -> Unit,
+    onToggleSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     StudioCard(
         modifier = modifier.clickable(enabled = !isResolving, onClick = onPlay).semantics { contentDescription = "PeerTube ${item.title} by ${item.channelName} on ${item.host}" }.testTag("pt_${item.uuid}"),
         padding = 12.dp
@@ -381,10 +397,21 @@ private fun PeerTubeCard(item: PeerTubeItem, isResolving: Boolean, onPlay: () ->
                 Text("${item.channelName} · ${item.host}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MetadataPill("PEERTUBE VIDEO", containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                    MetadataPill("PEERTUBE", containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
                     if (item.durationSeconds > 0L) MetadataPill(formatDurationSeconds(item.durationSeconds.toDouble()))
                     MetadataPill("${formatCompactCount(item.views)} views")
                 }
+            }
+            IconButton(
+                onClick = onToggleSave,
+                enabled = !isResolving,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Icon(
+                    imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    contentDescription = if (isBookmarked) "Remove ${item.title} from Vault" else "Save ${item.title} to Vault",
+                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (isResolving) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
             else Icon(Icons.Filled.PlayArrow, "Play ${item.title}", tint = MaterialTheme.colorScheme.primary)

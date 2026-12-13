@@ -340,7 +340,7 @@ enum class DnsProvider(val label: String, val dohUrl: String?) {
 @Immutable
 data class AdBlockStatus(
     val enabled: Boolean = true,
-    val provider: DnsProvider = DnsProvider.ADGUARD_DOH,
+    val provider: DnsProvider = DnsProvider.SYSTEM,
     val blockedCount: Int = 0,
     val customBlockedDomains: List<String> = emptyList(),
     val lastBlockedHost: String? = null,

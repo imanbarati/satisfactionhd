@@ -52,12 +52,13 @@ object AdBlockDnsEngine {
     val status: StateFlow<AdBlockStatus> = _status.asStateFlow()
 
     private val dohCache = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
+    @Volatile private var dohBackoffUntilMs: Long = 0L
     private val dohClient: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build()
     }
 
     fun setEnabled(enabled: Boolean) { _status.update { it.copy(enabled = enabled) } }
-    fun setProvider(provider: DnsProvider) { dohCache.clear(); _status.update { it.copy(provider = provider) } }
+    fun setProvider(provider: DnsProvider) { dohCache.clear(); dohBackoffUntilMs = 0L; _status.update { it.copy(provider = provider) } }
 
     fun addCustomRule(domain: String) {
         val clean = domain.trim().lowercase(Locale.US).removePrefix("https://").removePrefix("http://").substringBefore('/').removePrefix("*.")
@@ -85,13 +86,15 @@ object AdBlockDnsEngine {
         override fun lookup(hostname: String): List<InetAddress> {
             if (isHostBlocked(hostname)) {
                 recordBlock(hostname)
-                throw UnknownHostException("Blocked by EchoPulse uBlock Shield: $hostname")
+                throw UnknownHostException("Blocked by med34 uBlock Shield: $hostname")
             }
             val provider = _status.value.provider
             val dohUrl = provider.dohUrl
-            if (dohUrl == null || isLocalOrIp(hostname)) return Dns.SYSTEM.lookup(hostname)
-
             val now = System.currentTimeMillis()
+            if (dohUrl == null || isLocalOrIp(hostname) || now < dohBackoffUntilMs) {
+                return Dns.SYSTEM.lookup(hostname)
+            }
+
             dohCache[hostname]?.takeIf { now - it.first < 300_000L }?.let { return it.second }
 
             val resolved = runCatching {
@@ -119,6 +122,7 @@ object AdBlockDnsEngine {
                 }
             }.getOrElse { ex ->
                 if (ex is UnknownHostException && ex.message?.contains("Blocked") == true) throw ex
+                dohBackoffUntilMs = now + 60_000L
                 null
             }
 

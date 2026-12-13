@@ -98,14 +98,16 @@ import com.example.ui.screens.RadioStreamsScreen
 import com.example.ui.screens.ReleaseDetailScreen
 import com.example.ui.screens.SoundSpaceProfileScreen
 import com.example.ui.screens.SyncAndCatalogScreen
+import com.example.player.DspState
+import com.example.player.PlaybackState
 import com.example.ui.theme.ArchiveSoundTheme
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 @Composable
 fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-    val dspState by viewModel.dspState.collectAsStateWithLifecycle()
+    val trackSummary by viewModel.activeTrackSummary.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val adBlockStatus by viewModel.adBlockStatus.collectAsStateWithLifecycle()
     val localTracks by viewModel.localTracks.collectAsStateWithLifecycle()
@@ -138,8 +140,8 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
     var askedNotificationPermission by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    LaunchedEffect(playbackState.currentTrack?.id) {
-        if (playbackState.currentTrack != null && !askedNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    LaunchedEffect(trackSummary.trackId) {
+        if (trackSummary.hasActiveTrack && !askedNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             askedNotificationPermission = true
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -168,7 +170,7 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
         ArchiveSoundTheme(darkTheme = isDarkTheme) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val useRail = maxWidth >= 700.dp
-                val hasActive = playbackState.currentTrack != null
+                val hasActive = trackSummary.hasActiveTrack
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (uiState.accessibilityAnnouncement.isNotEmpty()) {
@@ -183,7 +185,7 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                             if (!useRail) {
                                 Column {
                                     AnimatedVisibility(hasActive && !uiState.isPlayerExpanded, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                                        MiniPlayerBar(playbackState, { viewModel.setPlayerExpanded(true) }, viewModel::togglePlayPause, viewModel::skipNext)
+                                        MiniPlayerHost(viewModel.playbackState, { viewModel.setPlayerExpanded(true) }, viewModel::togglePlayPause, viewModel::skipNext)
                                     }
                                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                                         AppDestination.entries.forEach { d ->
@@ -223,19 +225,19 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
 
                                 if (selectedRelease != null && uiState.selectedDestination == AppDestination.ARCHIVE) {
                                     ReleaseDetailScreen(
-                                        selectedRelease, uiState.releaseDetailState, playbackState.currentTrack?.id, playbackState.isPlaying,
+                                        selectedRelease, uiState.releaseDetailState, trackSummary.trackId, trackSummary.isPlaying,
                                         bookmarkedIds, offlineIds, uiState.downloadingTrackProgress, preferLossless,
                                         viewModel::closeReleaseDetail, { viewModel.openRelease(selectedRelease) }, viewModel::togglePreferLossless,
                                         viewModel::playTracks, viewModel::playNextInQueue, viewModel::addToQueue, viewModel::openPlaylistPicker,
                                         viewModel::downloadTrackOffline, viewModel::toggleBookmark, bottomPad
                                     )
                                 } else {
-                                    AnimatedContent(uiState.selectedDestination, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) }, label = "dest") { dest ->
+                                    AnimatedContent(uiState.selectedDestination, transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(110)) }, label = "dest") { dest ->
                                         when (dest) {
                                             AppDestination.ARCHIVE -> ArchiveExplorerScreen(
                                                 uiState.selectedExploreTab, uiState.selectedCollection, uiState.archiveSearchQuery, uiState.totalArchiveFound,
                                                 uiState.archiveReleasesState, uiState.selectedChartRegion, uiState.selectedChartKind, uiState.chartsState,
-                                                appLanguage, bookmarkedIds, playbackState.currentTrack?.id, playbackState.isPlaying, preferLossless, isDarkTheme,
+                                                viewModel.hubStore, appLanguage, bookmarkedIds, trackSummary.trackId, trackSummary.isPlaying, preferLossless, isDarkTheme,
                                                 viewModel::selectExploreTab, viewModel::selectChartRegion, viewModel::selectChartKind, viewModel::loadCharts,
                                                 viewModel::playTracks, { viewModel.setPlayerExpanded(true) }, viewModel::toggleBookmark,
                                                 viewModel::findChartEntryInPeerTube, viewModel::findChartEntryInArchive,
@@ -245,8 +247,8 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                                             )
                                             AppDestination.RADIO -> RadioStreamsScreen(
                                                 uiState = uiState, adBlockStatus = adBlockStatus, fmPresets = fmPresets, subscribedPodcasts = subscribedPodcasts,
-                                                bookmarkedIds = bookmarkedIds, offlineIds = offlineIds, currentTrackId = playbackState.currentTrack?.id,
-                                                isPlaying = playbackState.isPlaying, viewModel = viewModel, bottomContentPadding = bottomPad
+                                                bookmarkedIds = bookmarkedIds, offlineIds = offlineIds, currentTrackId = trackSummary.trackId,
+                                                isPlaying = trackSummary.isPlaying, viewModel = viewModel, bottomContentPadding = bottomPad
                                             )
                                             AppDestination.SYNC -> SyncAndCatalogScreen(
                                                 syncState, uiState.catalogSearchQuery, uiState.catalogState,
@@ -257,7 +259,7 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                                             AppDestination.VAULT -> PersonalVaultScreen(
                                                 uiState.selectedVaultTab, localTracks, playlists, uiState.selectedPlaylist, selectedPlaylistTracks,
                                                 offlineTracks, bookmarkedTracks, recentHistory, bookmarkedIds, offlineIds, uiState.downloadingTrackProgress,
-                                                uiState.isScanningFolder, playbackState.currentTrack?.id, playbackState.isPlaying,
+                                                uiState.isScanningFolder, trackSummary.trackId, trackSummary.isPlaying,
                                                 viewModel::selectVaultTab, viewModel::importLocalAudio, viewModel::importLocalFolder, viewModel::createPlaylist,
                                                 viewModel::deletePlaylist, viewModel::openPlaylist, viewModel::closePlaylist, viewModel::removeTrackFromSelectedPlaylist,
                                                 viewModel::playTracks, viewModel::playNextInQueue, viewModel::addToQueue, viewModel::openPlaylistPicker,
@@ -266,7 +268,7 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                                             )
                                             AppDestination.PROFILE -> SoundSpaceProfileScreen(
                                                 soundSpaceProfile, appLanguage, top8Tracks, bookmarkedTracks.size, offlineTracks.size, localTracks.size,
-                                                playlists.size, bookmarkedIds, playbackState.currentTrack?.id, playbackState.isPlaying, hasActive,
+                                                playlists.size, bookmarkedIds, trackSummary.trackId, trackSummary.isPlaying, hasActive,
                                                 viewModel::updateSoundSpaceProfile, viewModel::playProfileAnthem, viewModel::setCurrentTrackAsAnthem,
                                                 viewModel::buildShareableProfileText, viewModel::importFriendProfileCard, viewModel::setAppLanguage,
                                                 viewModel::playTracks, viewModel::playNextInQueue, viewModel::addToQueue, viewModel::openPlaylistPicker,
@@ -277,7 +279,7 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                                 }
 
                                 if (useRail && hasActive && !uiState.isPlayerExpanded) {
-                                    MiniPlayerBar(playbackState, { viewModel.setPlayerExpanded(true) }, viewModel::togglePlayPause, viewModel::skipNext, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                                    MiniPlayerHost(viewModel.playbackState, { viewModel.setPlayerExpanded(true) }, viewModel::togglePlayPause, viewModel::skipNext, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                                 }
                             }
                         }
@@ -290,29 +292,62 @@ fun ArchiveSoundApp(viewModel: ArchiveViewModel) {
                         PlaylistPickerDialog(t, playlists, viewModel::dismissPlaylistPicker, { viewModel.addTrackToPlaylist(it, t) }, viewModel::createPlaylist)
                     }
                     AnimatedVisibility(uiState.isPlayerExpanded && hasActive, enter = slideInVertically { it / 2 } + fadeIn(), exit = slideOutVertically { it / 2 } + fadeOut()) {
-                        playbackState.currentTrack?.let { active ->
-                            FullNowPlayingOverlay(
-                                playbackState, dspState, uiState.lyricsState, uiState.visualizerMode,
-                                bookmarkedIds.contains(active.id), offlineIds.contains(active.id) || active.isOfflineCached,
-                                uiState.downloadingTrackProgress[active.id], { viewModel.setPlayerExpanded(false) },
-                                viewModel::togglePlayPause, viewModel::seekTo, viewModel::seekBackward5s, viewModel::seekForward5s,
-                                viewModel::seekBackward15s, viewModel::seekForward15s, viewModel::skipNext, viewModel::skipPrevious,
-                                viewModel::toggleShuffle, viewModel::cycleRepeatMode, viewModel::toggleBookmark, viewModel::downloadTrackOffline,
-                                viewModel::openPlaylistPicker, viewModel::toggleVisualizerMode, viewModel::attachVideoSurface,
-                                viewModel::toggleVideoModePreferred, viewModel::cycleVideoAspectMode, viewModel::importSubtitleFile,
-                                viewModel::togglePersianSubtitleNormalizer, viewModel::shiftSubtitleDelay, viewModel::cycleSubtitleScale,
-                                viewModel::clearSubtitles, viewModel::exportNormalizedAssText, viewModel::selectQueueIndex,
-                                viewModel::moveQueueItem, viewModel::removeFromQueue, viewModel::setDspEnabled, viewModel::applyEqPreset,
-                                viewModel::setEqBandGain, viewModel::setBassBoost, viewModel::setLoudnessGain, viewModel::setPlaybackSpeed,
-                                viewModel::setPlaybackPitch, viewModel::setSkipSilence, viewModel::setLoopPointA, viewModel::setLoopPointB,
-                                viewModel::clearAbLoop, viewModel::setSleepTimerMinutes, viewModel::setSleepTimerEndOfTrack,
-                                viewModel::cancelSleepTimer, viewModel::retryLyrics, viewModel::dismissPlayerError
-                            )
-                        }
+                        FullNowPlayingHost(
+                            playbackStateFlow = viewModel.playbackState,
+                            dspStateFlow = viewModel.dspState,
+                            uiState = uiState,
+                            bookmarkedIds = bookmarkedIds,
+                            offlineIds = offlineIds,
+                            viewModel = viewModel,
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MiniPlayerHost(
+    playbackStateFlow: StateFlow<PlaybackState>,
+    onExpand: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val playbackState by playbackStateFlow.collectAsStateWithLifecycle()
+    MiniPlayerBar(playbackState, onExpand, onTogglePlayPause, onSkipNext, modifier)
+}
+
+@Composable
+private fun FullNowPlayingHost(
+    playbackStateFlow: StateFlow<PlaybackState>,
+    dspStateFlow: StateFlow<DspState>,
+    uiState: ArchiveUiState,
+    bookmarkedIds: Set<String>,
+    offlineIds: Set<String>,
+    viewModel: ArchiveViewModel,
+) {
+    val playbackState by playbackStateFlow.collectAsStateWithLifecycle()
+    val dspState by dspStateFlow.collectAsStateWithLifecycle()
+    playbackState.currentTrack?.let { active ->
+        FullNowPlayingOverlay(
+            playbackState, dspState, uiState.lyricsState, uiState.visualizerMode,
+            bookmarkedIds.contains(active.id), offlineIds.contains(active.id) || active.isOfflineCached,
+            uiState.downloadingTrackProgress[active.id], { viewModel.setPlayerExpanded(false) },
+            viewModel::togglePlayPause, viewModel::seekTo, viewModel::seekBackward5s, viewModel::seekForward5s,
+            viewModel::seekBackward15s, viewModel::seekForward15s, viewModel::skipNext, viewModel::skipPrevious,
+            viewModel::toggleShuffle, viewModel::cycleRepeatMode, viewModel::toggleBookmark, viewModel::downloadTrackOffline,
+            viewModel::openPlaylistPicker, viewModel::toggleVisualizerMode, viewModel::attachVideoSurface,
+            viewModel::toggleVideoModePreferred, viewModel::cycleVideoAspectMode, viewModel::importSubtitleFile,
+            viewModel::togglePersianSubtitleNormalizer, viewModel::shiftSubtitleDelay, viewModel::cycleSubtitleScale,
+            viewModel::clearSubtitles, viewModel::exportNormalizedAssText, viewModel::selectQueueIndex,
+            viewModel::moveQueueItem, viewModel::removeFromQueue, viewModel::setDspEnabled, viewModel::applyEqPreset,
+            viewModel::setEqBandGain, viewModel::setBassBoost, viewModel::setLoudnessGain, viewModel::setPlaybackSpeed,
+            viewModel::setPlaybackPitch, viewModel::setSkipSilence, viewModel::setLoopPointA, viewModel::setLoopPointB,
+            viewModel::clearAbLoop, viewModel::setSleepTimerMinutes, viewModel::setSleepTimerEndOfTrack,
+            viewModel::cancelSleepTimer, viewModel::retryLyrics, viewModel::dismissPlayerError
+        )
     }
 }
 

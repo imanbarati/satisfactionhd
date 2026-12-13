@@ -82,6 +82,9 @@ interface RadioBrowserApi {
         @Query("order") order: String = "votes", @Query("reverse") reverse: Boolean = true,
         @Query("limit") limit: Int = 35, @Query("hidebroken") hideBroken: Boolean = true,
     ): List<RadioStationDto>
+
+    @GET
+    suspend fun fetchStationsByUrl(@Url fullUrl: String): List<RadioStationDto>
 }
 
 @JsonClass(generateAdapter = true) data class LrcLibSearchItemDto(
@@ -111,8 +114,18 @@ interface LrcLibApi {
 
 interface PeerTubeApi {
     @GET("api/v1/search/videos")
-    suspend fun searchVideos(@Query("search") query: String, @Query("categoryOneOf") category: Int = 1, @Query("count") count: Int = 25, @Query("nsfw") nsfw: String = "false"): PeerTubeSearchResponse
-    @GET suspend fun getVideoDetails(@Url fullDetailUrl: String): PeerTubeVideoDetailDto
+    suspend fun searchVideos(
+        @Query("search") query: String,
+        @Query("categoryOneOf") category: Int? = null,
+        @Query("count") count: Int = 30,
+        @Query("nsfw") nsfw: String = "false",
+    ): PeerTubeSearchResponse
+
+    @GET
+    suspend fun searchVideosByUrl(@Url fullSearchUrl: String): PeerTubeSearchResponse
+
+    @GET
+    suspend fun getVideoDetails(@Url fullDetailUrl: String): PeerTubeVideoDetailDto
 }
 
 object M3uParser {

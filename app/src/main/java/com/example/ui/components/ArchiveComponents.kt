@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -78,7 +79,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.PlayableTrack
 import java.util.Locale
@@ -183,15 +185,28 @@ fun LoadingPanel(label: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ArchiveArtwork(url: String?, contentDescription: String?, modifier: Modifier = Modifier, cornerRadius: Dp = 12.dp) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val placeholder = painterResource(R.drawable.img_vinyl_placeholder_1796898557058)
     Box(modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         if (url.isNullOrBlank()) {
-            Image(painterResource(R.drawable.img_vinyl_placeholder_1796898557058), contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(placeholder, contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            SubcomposeAsyncImage(
-                model = url, contentDescription = contentDescription, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                loading = { Image(painterResource(R.drawable.img_vinyl_placeholder_1796898557058), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) },
-                error = { Image(painterResource(R.drawable.img_vinyl_placeholder_1796898557058), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            val ctx = LocalContext.current
+            val request = remember(url, ctx) {
+                ImageRequest.Builder(ctx)
+                    .data(url)
+                    .memoryCacheKey(url)
+                    .diskCacheKey(url)
+                    .crossfade(false)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                placeholder = placeholder,
+                error = placeholder,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -217,11 +232,14 @@ fun AnimatedSpectrumBars(
     barCount: Int = 5,
     modifier: Modifier = Modifier,
 ) {
-    val phase by rememberInfiniteTransition(label = "spectrum").animateFloat(
-        0f, (2.0 * PI).toFloat(),
-        infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
-        label = "spectrum_phase"
-    )
+    val phase = if (isPlaying) {
+        rememberInfiniteTransition(label = "spectrum").animateFloat(
+            0f, (2.0 * PI).toFloat(),
+            infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+            label = "spectrum_phase"
+        ).value
+    } else 0f
+
     Canvas(modifier = modifier) {
         val gap = size.width * 0.08f
         val barWidth = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(2f)

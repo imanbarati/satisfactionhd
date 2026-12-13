@@ -9,12 +9,14 @@ import com.example.data.model.SubtitleCue
  * with \u202B\u200F...\u202C, and exports an .ass script styled with AradFD-SemiBold.
  */
 object SubtitleEngine {
-    private val srtTimeRegex = Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""")
-    private val assTagRegex = Regex("""\{[^}]*}""")
-    private val htmlTagRegex = Regex("""<[^>]*>""")
-    private val persianCharRegex = Regex("""[\u0600-\u06FF]""")
-    private val zwnjPrefixRegex = Regex("""\b(می|نمی)\s+([\u0600-\u06FF])""")
-    private val zwnjSuffixRegex = Regex("""([\u0600-\u06FF])\s+(ها|های|هایی|هایش|هایم|هایت|هایمان|تر|ترین)\b""")
+    private val srtTimeRegex by lazy {
+        Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""")
+    }
+    private val assTagRegex by lazy { Regex("""\{[^}]*\}""") }
+    private val htmlTagRegex by lazy { Regex("""<[^>]*>""") }
+    private val blankLineSplitRegex by lazy { Regex("""\n\s*\n""") }
+    private val zwnjPrefixRegex by lazy { Regex("""\b(می|نمی)\s+([\u0600-\u06FF])""") }
+    private val zwnjSuffixRegex by lazy { Regex("""([\u0600-\u06FF])\s+(ها|های|هایی|هایش|هایم|هایت|هایمان|تر|ترین)\b""") }
 
     fun parse(rawText: String, normalizePersian: Boolean = true): List<SubtitleCue> {
         val cleaned = rawText.removePrefix("\uFEFF")
@@ -26,7 +28,7 @@ object SubtitleEngine {
     }
 
     private fun parseSrt(raw: String, normalizePersian: Boolean): List<SubtitleCue> {
-        val blocks = raw.replace("\r\n", "\n").split(Regex("""\n\s*\n"""))
+        val blocks = raw.replace("\r\n", "\n").split(blankLineSplitRegex)
         return blocks.mapNotNull { block ->
             val lines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val timeIdx = lines.indexOfFirst { srtTimeRegex.containsMatchIn(it) }
@@ -56,7 +58,14 @@ object SubtitleEngine {
         }.sortedBy { it.startMs }.toList()
 
     fun normalizePersianLine(input: String): String {
-        val hasPersian = persianCharRegex.containsMatchIn(input)
+        var hasPersian = false
+        for (i in input.indices) {
+            val ch = input[i]
+            if (ch in '\u0600'..'\u06FF') {
+                hasPersian = true
+                break
+            }
+        }
         if (!hasPersian) return input
         val normalized = input
             .replace('\u064A', '\u06CC') // Arabic ي -> Persian ی

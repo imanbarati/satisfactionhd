@@ -51,7 +51,6 @@ jobs:
           set -euo pipefail
           git fetch --tags --force || true
 
-          # Find highest existing semver tag vMAJOR.MINOR.PATCH (default 1.0.0)
           LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
           if [ -z "$LATEST_TAG" ]; then
             LATEST_TAG="v1.0.0"
@@ -64,7 +63,6 @@ jobs:
           CUR_PATCH=${CUR_PATCH:-0}
 
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            # Explicit tag push (e.g. v1.2.3)
             TAG="${GITHUB_REF_NAME}"
             VERSION_NAME="${TAG#v}"
             IFS='.' read -r NEW_MAJOR NEW_MINOR NEW_PATCH <<< "${VERSION_NAME%%-*}"
@@ -91,7 +89,6 @@ jobs:
               NEW_PATCH=0
               VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
             else
-              # Default automatic patch bump on every push to main/master
               NEW_MAJOR=$CUR_MAJOR
               NEW_MINOR=$CUR_MINOR
               NEW_PATCH=$((CUR_PATCH + 1))
@@ -99,7 +96,6 @@ jobs:
             fi
             TAG="v${VERSION_NAME}"
 
-            # Guard against duplicate tag if somehow already present
             while git rev-parse "$TAG" >/dev/null 2>&1; do
               NEW_PATCH=$((NEW_PATCH + 1))
               VERSION_NAME="${NEW_MAJOR}.${NEW_MINOR}.${NEW_PATCH}"
@@ -107,7 +103,6 @@ jobs:
             done
           fi
 
-          # Monotonically increasing Android versionCode (MAJOR*100000 + MINOR*1000 + PATCH)
           SEMVER_CODE=$((NEW_MAJOR * 100000 + NEW_MINOR * 1000 + NEW_PATCH))
           RUN_CODE=$((GITHUB_RUN_NUMBER))
           if [ "$SEMVER_CODE" -lt "$RUN_CODE" ]; then
@@ -177,7 +172,6 @@ jobs:
           OUT_APK="release-apks/med34-${{ steps.version.outputs.tag }}-unsigned.apk"
           cp "$APK_SOURCE" "$OUT_APK"
 
-          # Guarantee APK is strictly unsigned (strip any META-INF signature entries if present)
           zip -d "$OUT_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
 
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)

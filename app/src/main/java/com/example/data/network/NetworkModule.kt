@@ -12,42 +12,55 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 object NetworkModule {
-    const val USER_AGENT = "med34/3.0 (FOSS Universal Media, NAS & TV Suite; Android)"
+    const val USER_AGENT = "med34/3.1 (FOSS Universal Media, TV, Books & Audio Suite; Android)"
 
     @Volatile private var cacheDir: File? = null
-    private val sharedPool = ConnectionPool(10, 5, TimeUnit.MINUTES)
+    private val sharedPool = ConnectionPool(12, 5, TimeUnit.MINUTES)
 
     fun init(context: Context) {
         if (cacheDir == null) {
-            cacheDir = File(context.applicationContext.cacheDir, "echopulse_http_cache")
+            cacheDir = File(context.applicationContext.cacheDir, "med34_http_cache")
         }
     }
 
-    val okHttpClient: OkHttpClient by lazy {
+    private fun baseClientBuilder(): OkHttpClient.Builder =
         OkHttpClient.Builder()
             .connectionPool(sharedPool)
             .dns(AdBlockDnsEngine.dns)
             .addInterceptor(AdBlockDnsEngine.adBlockInterceptor)
-            .apply { cacheDir?.let { cache(Cache(it, 25L * 1024 * 1024)) } }
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .apply { cacheDir?.let { cache(Cache(it, 32L * 1024 * 1024)) } }
             .followRedirects(true)
             .followSslRedirects(true)
+
+    // JSON API client — preserves caller Accept header if explicitly specified
+    val okHttpClient: OkHttpClient by lazy {
+        baseClientBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain ->
-                chain.proceed(
-                    chain.request().newBuilder()
-                        .header("User-Agent", USER_AGENT)
-                        .header("Accept", "application/json")
-                        .build()
-                )
+                val original = chain.request()
+                val builder = original.newBuilder().header("User-Agent", USER_AGENT)
+                if (original.header("Accept") == null) {
+                    builder.header("Accept", "application/json, */*;q=0.8")
+                }
+                chain.proceed(builder.build())
             }
             .build()
     }
 
+    // Raw media / RSS / M3U / EPUB / text / WebDAV download client — NEVER forces Accept: application/json!
     val downloadClient: OkHttpClient by lazy {
-        okHttpClient.newBuilder()
-            .connectTimeout(15, TimeUnit.SECONDS)
+        baseClientBuilder()
+            .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val original = chain.request()
+                val builder = original.newBuilder().header("User-Agent", USER_AGENT)
+                if (original.header("Accept") == null) {
+                    builder.header("Accept", "*/*")
+                }
+                chain.proceed(builder.build())
+            }
             .build()
     }
 

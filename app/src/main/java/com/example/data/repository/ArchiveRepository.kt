@@ -176,21 +176,64 @@ class ArchiveRepository(
     suspend fun searchPeerTubeMusic(query: String): List<PeerTubeItem> = withContext(Dispatchers.IO) {
         val term = query.trim().ifBlank { "live music" }
         cached("pt:$term", 240_000L) {
-            peerTubeApi.searchVideos(term).data.mapNotNull { d ->
-                val host = d.channel?.host ?: d.account?.host ?: return@mapNotNull null
-                if (d.uuid.isBlank() || d.name.isBlank()) return@mapNotNull null
-                PeerTubeItem(d.uuid, d.name, d.channel?.displayName ?: d.account?.displayName ?: host, host, d.duration, d.views, d.thumbnailUrl?.takeIf { it.startsWith("http") }, d.url ?: "https://$host/w/${d.uuid}")
+            val encoded = Uri.encode(term)
+            val endpoints = listOf(
+                "https://sepiasearch.org/api/v1/search/videos?search=$encoded&count=30&nsfw=false",
+                "https://framatube.org/api/v1/search/videos?search=$encoded&count=25&nsfw=false",
+                "https://tilvids.com/api/v1/search/videos?search=$encoded&count=25&nsfw=false",
+            )
+            var lastErr: Throwable? = null
+            for (endpoint in endpoints) {
+                val items = runCatching {
+                    val hostFallback = Uri.parse(endpoint).host ?: "framatube.org"
+                    peerTubeApi.searchVideosByUrl(endpoint).data.mapNotNull { d ->
+                        val host = d.channel?.host ?: d.account?.host ?: hostFallback
+                        if (d.uuid.isBlank() || d.name.isBlank()) return@mapNotNull null
+                        val thumb = d.thumbnailUrl?.let { t ->
+                            when {
+                                t.startsWith("http") -> t
+                                t.startsWith("/") -> "https://$host$t"
+                                else -> null
+                            }
+                        }
+                        PeerTubeItem(
+                            uuid = d.uuid,
+                            title = d.name,
+                            channelName = d.channel?.displayName ?: d.account?.displayName ?: host,
+                            host = host,
+                            durationSeconds = d.duration,
+                            views = d.views,
+                            thumbnailUrl = thumb,
+                            webUrl = d.url ?: "https://$host/w/${d.uuid}"
+                        )
+                    }
+                }.onFailure { lastErr = it }.getOrNull()
+                if (!items.isNullOrEmpty()) return@cached items
             }
+            throw IllegalStateException(lastErr?.localizedMessage ?: "No PeerTube streams found for \"$term\".")
         }
     }
 
     suspend fun resolvePeerTubeTrack(item: PeerTubeItem): PlayableTrack = withContext(Dispatchers.IO) {
         val detail = peerTubeApi.getVideoDetails("https://${item.host}/api/v1/videos/${item.uuid}")
-        val hls = detail.streamingPlaylists?.firstOrNull { !it.playlistUrl.isNullOrBlank() }?.playlistUrl
-        val file = detail.files?.firstOrNull { !it.fileUrl.isNullOrBlank() }?.fileUrl
+        val directMp4 = detail.files?.firstOrNull { !it.fileUrl.isNullOrBlank() }?.fileUrl
+            ?: detail.files?.firstOrNull { !it.fileDownloadUrl.isNullOrBlank() }?.fileDownloadUrl
             ?: detail.streamingPlaylists?.flatMap { it.files.orEmpty() }?.firstOrNull { !it.fileUrl.isNullOrBlank() }?.fileUrl
-        val url = hls ?: file ?: throw IllegalStateException("No playable stream exposed by ${item.host}")
-        PlayableTrack("peertube:${item.host}/${item.uuid}", item.title, item.channelName, "PeerTube · ${item.host}", item.durationSeconds.takeIf { it > 0L }?.toDouble(), url, item.thumbnailUrl, if (hls != null) "PEERTUBE HLS" else "PEERTUBE VIDEO", isVideo = true)
+            ?: detail.streamingPlaylists?.flatMap { it.files.orEmpty() }?.firstOrNull { !it.fileDownloadUrl.isNullOrBlank() }?.fileDownloadUrl
+        val hls = detail.streamingPlaylists?.firstOrNull { !it.playlistUrl.isNullOrBlank() }?.playlistUrl
+        // Prefer HLS when available (adaptive), fall back cleanly to direct MP4
+        val url = hls ?: directMp4 ?: throw IllegalStateException("No playable stream exposed by ${item.host}")
+        PlayableTrack(
+            id = "peertube:${item.host}/${item.uuid}",
+            title = item.title,
+            artist = item.channelName,
+            album = "PeerTube · ${item.host}",
+            durationSeconds = item.durationSeconds.takeIf { it > 0L }?.toDouble(),
+            streamUrl = url,
+            coverArtUrl = item.thumbnailUrl,
+            format = if (url == hls) "PEERTUBE HLS" else "PEERTUBE MP4",
+            isVideo = true
+        )
     }
 
     suspend fun importM3uFromUrl(url: String): List<PlayableTrack> = withContext(Dispatchers.IO) {
@@ -229,22 +272,46 @@ class ArchiveRepository(
     suspend fun loadRadioStations(query: String, tag: String?): List<RadioStation> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         cached("radio:$clean:${tag.orEmpty()}", 240_000L) {
-            val raw = when {
-                clean.isNotEmpty() -> radioBrowserApi.searchStations(name = clean, tag = tag)
-                !tag.isNullOrBlank() -> radioBrowserApi.searchStations(tag = tag)
-                else -> radioBrowserApi.getTopStations(35)
+            val mirrors = listOf(
+                "https://de1.api.radio-browser.info/json",
+                "https://fi1.api.radio-browser.info/json",
+                "https://nl1.api.radio-browser.info/json",
+                "https://all.api.radio-browser.info/json",
+            )
+            val path = when {
+                clean.isNotEmpty() || !tag.isNullOrBlank() -> buildString {
+                    append("/stations/search?order=votes&reverse=true&limit=40&hidebroken=true")
+                    if (clean.isNotEmpty()) append("&name=${Uri.encode(clean)}")
+                    if (!tag.isNullOrBlank()) append("&tag=${Uri.encode(tag)}")
+                }
+                else -> "/stations/topvote/40?hidebroken=true"
             }
-            raw.mapNotNull { d ->
+            var raw: List<com.example.data.network.RadioStationDto>? = null
+            var lastErr: Throwable? = null
+            for (mirror in mirrors) {
+                raw = runCatching { radioBrowserApi.fetchStationsByUrl("$mirror$path") }
+                    .onFailure { lastErr = it }
+                    .getOrNull()
+                if (!raw.isNullOrEmpty()) break
+            }
+            val stations = raw?.mapNotNull { d ->
                 val url = (d.urlResolved ?: d.url)?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return@mapNotNull null
                 val name = d.name.trim().ifBlank { return@mapNotNull null }
                 RadioStation(d.stationuuid.ifBlank { url.hashCode().toString() }, name, url, d.country?.trim()?.takeIf(String::isNotBlank), d.tags.orEmpty().split(",").map(String::trim).filter(String::isNotBlank).take(3), d.codec?.trim().orEmpty().ifBlank { "MP3" }, d.bitrate, d.favicon?.trim()?.takeIf { it.startsWith("http") }, d.votes)
+            }.orEmpty()
+            if (stations.isNotEmpty()) return@cached stations
+            if (clean.isEmpty() && tag.isNullOrBlank()) {
+                // Guaranteed reliable public broadcast fallbacks if all Radio Browser mirrors are temporarily unreachable
+                FALLBACK_PUBLIC_RADIO
+            } else {
+                throw IllegalStateException(lastErr?.localizedMessage ?: "Unable to reach Radio Browser mirrors.")
             }
         }
     }
 
     suspend fun fetchLyrics(track: PlayableTrack): TrackLyrics? = withContext(Dispatchers.IO) {
         if (track.isLiveStream) return@withContext null
-        val title = track.title.replace(Regex("\\([^)]*\\)|\\[[^]]*]"), "").trim()
+        val title = track.title.replace(lyricsParenRegex, "").trim()
         if (title.isBlank()) return@withContext null
         val artist = track.artist.takeIf { !it.equals("Local Vault", true) && !it.equals("Open Archive Contributor", true) }?.trim()
         cached("lrc:$title:${artist.orEmpty()}", 600_000L) {
@@ -410,9 +477,8 @@ class ArchiveRepository(
 
     private fun parseLrc(raw: String?): List<LyricsLine> {
         if (raw.isNullOrBlank()) return emptyList()
-        val rx = Regex("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?](.*)")
         return raw.lineSequence().mapNotNull { l ->
-            val m = rx.matchEntire(l.trim()) ?: return@mapNotNull null
+            val m = lrcLineRegex.matchEntire(l.trim()) ?: return@mapNotNull null
             val text = m.groupValues[4].trim().takeIf(String::isNotBlank) ?: return@mapNotNull null
             val frac = m.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
             LyricsLine((m.groupValues[1].toLongOrNull() ?: 0L) * 60_000L + (m.groupValues[2].toLongOrNull() ?: 0L) * 1000L + frac, text)
@@ -434,6 +500,16 @@ class ArchiveRepository(
 
     companion object {
         private val SUPPORTED_MEDIA_EXTS = listOf(".mp3", ".ogg", ".flac", ".m4a", ".opus", ".wav", ".aac", ".mp4", ".mkv", ".webm", ".m4v")
+        private val lyricsParenRegex by lazy { Regex("""\([^)]*\)|\[[^\]]*\]""") }
+        private val lrcLineRegex by lazy { Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)""") }
+        private val FALLBACK_PUBLIC_RADIO = listOf(
+            RadioStation("somafm_groove", "SomaFM Groove Salad", "https://ice1.somafm.com/groovesalad-128-mp3", "United States", listOf("ambient", "downtempo", "chill"), "MP3", 128, null, 9900),
+            RadioStation("somafm_drone", "SomaFM Drone Zone", "https://ice1.somafm.com/dronezone-128-mp3", "United States", listOf("ambient", "space", "chill"), "MP3", 128, null, 8800),
+            RadioStation("somafm_defcon", "SomaFM DEF CON Radio", "https://ice1.somafm.com/defcon-128-mp3", "United States", listOf("electronic", "hacker"), "MP3", 128, null, 8200),
+            RadioStation("somafm_lush", "SomaFM Lush", "https://ice1.somafm.com/lush-128-mp3", "United States", listOf("vocals", "electronic"), "MP3", 128, null, 7900),
+            RadioStation("somafm_folk", "SomaFM Folk Forward", "https://ice1.somafm.com/folkfwd-128-mp3", "United States", listOf("folk", "indie"), "MP3", 128, null, 7400),
+            RadioStation("somafm_jazz", "SomaFM Sonic Universe", "https://ice1.somafm.com/sonicuniverse-128-mp3", "United States", listOf("jazz", "nu-jazz"), "MP3", 128, null, 7200),
+        )
     }
 }
 

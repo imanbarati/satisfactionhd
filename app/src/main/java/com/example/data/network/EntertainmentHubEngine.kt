@@ -8,16 +8,34 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.runtime.Immutable
 import com.example.data.model.PlayableTrack
+import com.example.ui.effect.EffectQueryCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
 @Immutable
 data class IptvFeedPreset(val id: String, val label: String, val m3uUrl: String)
+
+@Immutable
+data class TvShowCategory(val id: String, val label: String, val queryFilter: String)
+
+@Immutable
+data class TvShowItem(
+    val identifier: String,
+    val title: String,
+    val creator: String,
+    val year: String?,
+    val downloads: Long,
+    val description: String,
+    val categoryLabel: String,
+) {
+    val posterUrl: String get() = "https://archive.org/services/img/$identifier"
+}
 
 @Immutable
 data class ReadableItem(
@@ -60,6 +78,16 @@ object EntertainmentHubEngine {
         IptvFeedPreset("jp", "Japan TV", "https://iptv-org.github.io/iptv/countries/jp.m3u"),
     )
 
+    // On-Demand Public-Domain & Open-License TV Stream Shows, Cartoons, Documentaries & Classic Movies (Direct MP4 via Internet Archive)
+    val TV_SHOW_CATEGORIES = listOf(
+        TvShowCategory("classic_tv", "Classic TV Shows", "(collection:classic_tv OR collection:television)"),
+        TvShowCategory("animation", "Cartoons & Anime", "collection:animationandcartoons"),
+        TvShowCategory("films", "Feature Films", "collection:feature_films"),
+        TvShowCategory("documentary", "Documentaries", "(collection:documentary OR subject:documentary)"),
+        TvShowCategory("scifi", "Sci-Fi & Mystery", "(collection:SciFi_Horror OR collection:film_noir)"),
+        TvShowCategory("concerts", "Music & Concerts", "(collection:music_videos OR subject:\"live concert\")"),
+    )
+
     // Legal Open-Source Android Game Ports, Cross-Platform Engines & Indie/FOSS Game Stores
     val FOSS_GAME_PORTS = listOf(
         GamePortEntry("openmw", "OpenMW (Morrowind Engine)", "PC → Android", "FOSS Port", "Open-source engine reimplementation letting you run your legally owned Morrowind PC data on Android.", "https://github.com/Sisah2/openmw-android"),
@@ -77,27 +105,139 @@ object EntertainmentHubEngine {
         GamePortEntry("itchio", "Itch.io Indie Store", "PC / Android Store", "Indie Store", "DRM-free indie PC & Android game ports marketplace.", "https://itch.io/games/platform-android"),
     )
 
+    private val htmlStripRegex by lazy { Regex("<[^>]*>") }
+    private val multiBlankLineRegex by lazy { Regex("\n{3,}") }
+    private val whitespaceCollapseRegex by lazy { Regex("\\s+") }
+
     suspend fun loadIptvOrgPlaylist(client: OkHttpClient, preset: IptvFeedPreset): List<PlayableTrack> =
-        withContext(Dispatchers.IO) {
+        EffectQueryCache.getOrFetch(key = "iptv:${preset.id}", ttlMs = 300_000L) {
             client.newCall(Request.Builder().url(preset.m3uUrl).build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("IPTV-Org feed HTTP ${resp.code}")
                 M3uParser.parse(resp.body?.string().orEmpty(), "IPTV-Org · ${preset.label}")
-                    .take(80)
+                    .filter { it.streamUrl.startsWith("http://", true) || it.streamUrl.startsWith("https://", true) }
+                    .take(100)
                     .map { it.copy(isVideo = true, isLiveStream = true) }
             }
         }
 
-    // Open-Pedia (Wikipedia Open API in EN / ZH / FA), Gutendex Free Books, OpenAlex Open-Access Science, Internet Archive Texts
-    suspend fun searchReadables(client: OkHttpClient, source: String, query: String, langCode: String): List<ReadableItem> =
-        withContext(Dispatchers.IO) {
-            val q = query.trim().ifBlank {
-                when (source) {
-                    "WIKI" -> "Music"
-                    "OPENALEX" -> "acoustics audio accessibility"
-                    "IA_TEXTS" -> "classic literature"
-                    else -> "science"
+    // On-Demand TV Stream Shows & Classic Series from Internet Archive Open Video Collections
+    suspend fun searchOpenTvShows(
+        client: OkHttpClient,
+        category: TvShowCategory,
+        query: String,
+    ): List<TvShowItem> {
+        val cleanQuery = query.trim().replace("\"", "")
+        val fullQ = if (cleanQuery.isBlank()) {
+            "mediatype:movies AND ${category.queryFilter}"
+        } else {
+            "mediatype:movies AND ${category.queryFilter} AND (title:($cleanQuery) OR creator:($cleanQuery) OR subject:($cleanQuery) OR description:($cleanQuery))"
+        }
+        val cacheKey = "tv_shows:${category.id}:${cleanQuery.lowercase(Locale.US)}"
+        return EffectQueryCache.getOrFetch(key = cacheKey, ttlMs = 300_000L) {
+            val url = "https://archive.org/advancedsearch.php?q=${Uri.encode(fullQ)}" +
+                "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=downloads&fl[]=description" +
+                "&sort[]=downloads+desc&rows=28&output=json"
+            client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("TV Shows Archive HTTP ${resp.code}")
+                val docs = JSONObject(resp.body?.string().orEmpty())
+                    .optJSONObject("response")
+                    ?.optJSONArray("docs") ?: return@use emptyList()
+                buildList {
+                    for (i in 0 until docs.length()) {
+                        val d = docs.optJSONObject(i) ?: continue
+                        val id = d.optString("identifier").takeIf(String::isNotBlank) ?: continue
+                        val title = optFlexibleString(d, "title").ifBlank { id }
+                        val creator = optFlexibleString(d, "creator").ifBlank { category.label }
+                        val year = optFlexibleString(d, "year").takeIf(String::isNotBlank)
+                        val desc = optFlexibleString(d, "description")
+                            .replace(htmlStripRegex, " ")
+                            .replace(whitespaceCollapseRegex, " ")
+                            .trim()
+                            .take(220)
+                        add(
+                            TvShowItem(
+                                identifier = id,
+                                title = title,
+                                creator = creator,
+                                year = year,
+                                downloads = d.optLong("downloads", 0L),
+                                description = desc.ifBlank { "Full open-access video stream on Internet Archive." },
+                                categoryLabel = category.label,
+                            )
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    suspend fun resolveOpenTvShowStream(client: OkHttpClient, show: TvShowItem): PlayableTrack =
+        withContext(Dispatchers.IO) {
+            val metaUrl = "https://archive.org/metadata/${Uri.encode(show.identifier)}"
+            client.newCall(Request.Builder().url(metaUrl).build()).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("Video metadata HTTP ${resp.code}")
+                val root = JSONObject(resp.body?.string().orEmpty())
+                val files = root.optJSONArray("files") ?: throw IllegalStateException("No video files listed for ${show.title}")
+                var bestName: String? = null
+                var bestScore = Int.MIN_VALUE
+                var bestDur: Double? = null
+                var bestSize: Long? = null
+
+                for (i in 0 until files.length()) {
+                    val f = files.optJSONObject(i) ?: continue
+                    val name = f.optString("name").takeIf(String::isNotBlank) ?: continue
+                    val lower = name.lowercase(Locale.US)
+                    val score = when {
+                        lower.endsWith(".mp4") && !lower.contains("_512kb") -> 100
+                        lower.endsWith(".m4v") -> 90
+                        lower.endsWith(".mp4") -> 80
+                        lower.endsWith(".webm") -> 75
+                        lower.endsWith(".mkv") -> 65
+                        lower.endsWith(".ogv") -> 40
+                        else -> continue
+                    }
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestName = name
+                        bestDur = f.optString("length").toDoubleOrNull()
+                        bestSize = f.optString("size").toLongOrNull()
+                    }
+                }
+
+                val selectedFile = bestName
+                    ?: throw IllegalStateException("No streamable MP4/WebM video found for ${show.title}.")
+                val encodedFile = Uri.encode(selectedFile, "/")
+                val streamUrl = "https://archive.org/download/${Uri.encode(show.identifier)}/$encodedFile"
+                val ext = selectedFile.substringAfterLast('.', "MP4").uppercase(Locale.US)
+
+                PlayableTrack(
+                    id = "tvshow:${show.identifier}",
+                    title = show.title,
+                    artist = show.creator,
+                    album = listOfNotNull(show.categoryLabel, show.year).joinToString(" · "),
+                    durationSeconds = bestDur,
+                    streamUrl = streamUrl,
+                    coverArtUrl = show.posterUrl,
+                    format = "$ext VIDEO",
+                    fileSizeBytes = bestSize,
+                    archiveIdentifier = show.identifier,
+                    isLiveStream = false,
+                    isVideo = true,
+                )
+            }
+        }
+
+    // Open-Pedia (Wikipedia Open API in EN / ZH / FA), Gutendex Free Books, OpenAlex Open-Access Science, Internet Archive Texts
+    suspend fun searchReadables(client: OkHttpClient, source: String, query: String, langCode: String): List<ReadableItem> {
+        val q = query.trim().ifBlank {
+            when (source) {
+                "WIKI" -> "Music"
+                "OPENALEX" -> "acoustics audio accessibility"
+                "IA_TEXTS" -> "classic literature"
+                else -> "science"
+            }
+        }
+        return EffectQueryCache.getOrFetch(key = "readables:$source:$langCode:${q.lowercase(Locale.US)}", ttlMs = 300_000L) {
             when (source) {
                 "WIKI" -> searchOpenPedia(client, q, langCode)
                 "OPENALEX" -> searchOpenAlexPapers(client, q)
@@ -105,10 +245,11 @@ object EntertainmentHubEngine {
                 else -> searchGutendexBooks(client, q)
             }
         }
+    }
 
     private fun searchOpenPedia(client: OkHttpClient, query: String, langCode: String): List<ReadableItem> {
         val wikiLang = when (langCode) { "fa" -> "fa"; "zh" -> "zh"; else -> "en" }
-        val url = "https://$wikiLang.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encode(query)}&format=json&srlimit=15"
+        val url = "https://$wikiLang.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encode(query)}&format=json&srlimit=18"
         return client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("Open-Pedia HTTP ${r.code}")
             val arr = JSONObject(r.body?.string().orEmpty()).optJSONObject("query")?.optJSONArray("search") ?: return@use emptyList()
@@ -116,10 +257,10 @@ object EntertainmentHubEngine {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
                     val title = o.optString("title").takeIf(String::isNotBlank) ?: continue
-                    val snippet = o.optString("snippet").replace(Regex("<[^>]*>"), "").replace("&quot;", "\"").replace("&amp;", "&").trim()
+                    val snippet = decodeHtmlEntities(o.optString("snippet").replace(htmlStripRegex, "")).trim()
                     val pageUrl = "https://$wikiLang.wikipedia.org/wiki/${Uri.encode(title.replace(' ', '_'))}"
-                    val summaryApi = "https://$wikiLang.wikipedia.org/api/rest_v1/page/summary/${Uri.encode(title.replace(' ', '_'))}"
-                    add(ReadableItem("wiki:$wikiLang:$title", title, "Open-Pedia ($wikiLang)", "OPEN-PEDIA", snippet, pageUrl, summaryApi))
+                    val fullExtractApi = "https://$wikiLang.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&titles=${Uri.encode(title)}&format=json"
+                    add(ReadableItem("wiki:$wikiLang:$title", title, "Open-Pedia ($wikiLang)", "OPEN-PEDIA", snippet, pageUrl, fullExtractApi))
                 }
             }
         }
@@ -131,20 +272,38 @@ object EntertainmentHubEngine {
             if (!r.isSuccessful) throw IllegalStateException("Gutendex HTTP ${r.code}")
             val arr = JSONObject(r.body?.string().orEmpty()).optJSONArray("results") ?: return@use emptyList()
             buildList {
-                for (i in 0 until minOf(arr.length(), 20)) {
+                for (i in 0 until minOf(arr.length(), 22)) {
                     val o = arr.optJSONObject(i) ?: continue
                     val title = o.optString("title").takeIf(String::isNotBlank) ?: continue
                     val author = o.optJSONArray("authors")?.optJSONObject(0)?.optString("name").orEmpty().ifBlank { "Public Domain Author" }
                     val formats = o.optJSONObject("formats")
-                    val txt = formats?.optString("text/plain; charset=utf-8")?.takeIf { it.startsWith("http") }
-                        ?: formats?.optString("text/plain; charset=us-ascii")?.takeIf { it.startsWith("http") }
+                    val txt = findBestPlainTextFormat(formats)
                     val html = formats?.optString("text/html")?.takeIf { it.startsWith("http") }
+                        ?: formats?.optString("text/html; charset=utf-8")?.takeIf { it.startsWith("http") }
                     val epub = formats?.optString("application/epub+zip")?.takeIf { it.startsWith("http") }
                     val subjects = o.optJSONArray("subjects")?.let { s -> (0 until minOf(s.length(), 2)).map { s.optString(it) }.joinToString(" · ") }.orEmpty()
                     add(ReadableItem("guten:${o.optInt("id")}", title, author, "GUTENBERG", subjects.ifBlank { "Free public-domain book" }, html ?: epub, txt))
                 }
             }
         }
+    }
+
+    private fun findBestPlainTextFormat(formats: JSONObject?): String? {
+        if (formats == null) return null
+        val preferredKeys = listOf("text/plain; charset=utf-8", "text/plain; charset=us-ascii", "text/plain")
+        for (k in preferredKeys) {
+            val v = formats.optString(k)
+            if (v.startsWith("http") && !v.endsWith(".zip", true)) return v
+        }
+        val keys = formats.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (k.startsWith("text/plain", true)) {
+                val v = formats.optString(k)
+                if (v.startsWith("http") && !v.endsWith(".zip", true)) return v
+            }
+        }
+        return null
     }
 
     private fun searchOpenAlexPapers(client: OkHttpClient, query: String): List<ReadableItem> {
@@ -158,12 +317,31 @@ object EntertainmentHubEngine {
                     val title = o.optString("display_name").takeIf(String::isNotBlank) ?: continue
                     val year = o.optInt("publication_year", 0)
                     val author = o.optJSONArray("authorships")?.optJSONObject(0)?.optJSONObject("author")?.optString("display_name").orEmpty().ifBlank { "Open-Access Researcher" }
+                    val venue = o.optJSONObject("primary_location")?.optJSONObject("source")?.optString("display_name").orEmpty()
                     val oaUrl = o.optJSONObject("open_access")?.optString("oa_url")?.takeIf { it.startsWith("http") }
                         ?: o.optString("doi").takeIf { it.startsWith("http") }
-                    add(ReadableItem("oa:${o.optString("id")}", title, "$author ($year)", "OPEN-ACCESS PAPER", "Verified legal open-access research publication", oaUrl, null))
+                    val abstractText = reconstructOpenAlexAbstract(o.optJSONObject("abstract_inverted_index"))
+                    val summary = abstractText.ifBlank {
+                        listOfNotNull(venue.takeIf(String::isNotBlank), "Open-access scientific paper ($year)").joinToString(" · ")
+                    }
+                    add(ReadableItem("oa:${o.optString("id")}", title, "$author ($year)", "OPEN-ACCESS PAPER", summary, oaUrl, "inline_text"))
                 }
             }
         }
+    }
+
+    private fun reconstructOpenAlexAbstract(invertedIndex: JSONObject?): String {
+        if (invertedIndex == null || invertedIndex.length() == 0) return ""
+        val positions = mutableListOf<Pair<Int, String>>()
+        val keys = invertedIndex.keys()
+        while (keys.hasNext()) {
+            val word = keys.next()
+            val arr = invertedIndex.optJSONArray(word) ?: continue
+            for (i in 0 until arr.length()) {
+                positions.add(arr.optInt(i) to word)
+            }
+        }
+        return positions.sortedBy { it.first }.joinToString(" ") { it.second }.trim()
     }
 
     private fun searchInternetArchiveTexts(client: OkHttpClient, query: String): List<ReadableItem> {
@@ -176,29 +354,139 @@ object EntertainmentHubEngine {
                 for (i in 0 until docs.length()) {
                     val d = docs.optJSONObject(i) ?: continue
                     val id = d.optString("identifier").takeIf(String::isNotBlank) ?: continue
-                    val title = d.optString("title").ifBlank { id }
-                    val creator = d.optString("creator").ifBlank { "Internet Archive" }
-                    val desc = d.optString("description").replace(Regex("<[^>]*>"), " ").take(180).ifBlank { "Open Archive book / readable text" }
-                    add(ReadableItem("ia_txt:$id", title, creator, "ARCHIVE TEXTS", desc, "https://archive.org/details/$id", null))
+                    val title = optFlexibleString(d, "title").ifBlank { id }
+                    val creator = optFlexibleString(d, "creator").ifBlank { "Internet Archive" }
+                    val desc = decodeHtmlEntities(optFlexibleString(d, "description").replace(htmlStripRegex, " "))
+                        .replace(whitespaceCollapseRegex, " ").trim().take(220)
+                        .ifBlank { "Open Archive book / readable full text" }
+                    add(ReadableItem("ia_txt:$id", title, creator, "ARCHIVE TEXTS", desc, "https://archive.org/details/$id", "ia_meta:$id"))
                 }
             }
         }
     }
 
-    suspend fun fetchReadableFullText(client: OkHttpClient, item: ReadableItem): Pair<String, String> = withContext(Dispatchers.IO) {
-        val url = item.epubOrTextUrl ?: return@withContext (item.title to "${item.title}\nBy ${item.author}\n\n${item.summary}\n\nOpen in browser: ${item.openUrl.orEmpty()}")
+    suspend fun fetchReadableChapters(client: OkHttpClient, item: ReadableItem): Pair<String, List<EpubChapter>> = withContext(Dispatchers.IO) {
+        val url = item.epubOrTextUrl
+        if (url == null || url == "inline_text") {
+            val body = buildString {
+                append(item.title).append("\nBy ").append(item.author)
+                if (item.summary.isNotBlank()) append("\n\n").append(item.summary)
+                if (!item.openUrl.isNullOrBlank()) append("\n\nSource link: ").append(item.openUrl)
+            }
+            return@withContext item.title to listOf(EpubChapter(item.title, body))
+        }
+
+        if (url.startsWith("ia_meta:")) {
+            val identifier = url.removePrefix("ia_meta:")
+            val textBody = fetchInternetArchiveFullText(client, identifier, item)
+            return@withContext item.title to splitIntoReadableChapters(item.title, textBody)
+        }
+
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("Reader fetch HTTP ${r.code}")
             val raw = r.body?.string().orEmpty()
-            if (item.source == "OPEN-PEDIA") {
-                val obj = JSONObject(raw)
-                val extract = obj.optString("extract").ifBlank { item.summary }
-                item.title to extract
+            val fullText = if (item.source == "OPEN-PEDIA") {
+                parseWikipediaFullExtract(raw).ifBlank { item.summary }
             } else {
-                item.title to raw.take(35_000)
+                raw.replace("\r\n", "\n").replace(multiBlankLineRegex, "\n\n").trim()
             }
+            item.title to splitIntoReadableChapters(item.title, fullText.ifBlank { item.summary })
         }
     }
+
+    private fun parseWikipediaFullExtract(rawJson: String): String {
+        val obj = JSONObject(rawJson)
+        val pages = obj.optJSONObject("query")?.optJSONObject("pages")
+        if (pages != null) {
+            val keys = pages.keys()
+            while (keys.hasNext()) {
+                val page = pages.optJSONObject(keys.next()) ?: continue
+                val extract = page.optString("extract").trim()
+                if (extract.isNotBlank()) return extract
+            }
+        }
+        return obj.optString("extract").trim()
+    }
+
+    private fun fetchInternetArchiveFullText(client: OkHttpClient, identifier: String, item: ReadableItem): String {
+        val metaUrl = "https://archive.org/metadata/${Uri.encode(identifier)}"
+        val txtName = client.newCall(Request.Builder().url(metaUrl).build()).execute().use { r ->
+            if (!r.isSuccessful) return@use null
+            val files = JSONObject(r.body?.string().orEmpty()).optJSONArray("files") ?: return@use null
+            var best: String? = null
+            var bestScore = -1
+            for (i in 0 until files.length()) {
+                val f = files.optJSONObject(i) ?: continue
+                val name = f.optString("name").takeIf(String::isNotBlank) ?: continue
+                val lower = name.lowercase(Locale.US)
+                val size = f.optString("size").toLongOrNull() ?: 0L
+                if (size > 8_000_000L) continue
+                val score = when {
+                    lower.endsWith("_djvu.txt") -> 100
+                    lower.endsWith(".txt") && !lower.contains("_meta") -> 80
+                    else -> continue
+                }
+                if (score > bestScore) { bestScore = score; best = name }
+            }
+            best
+        }
+        if (txtName != null) {
+            val textUrl = "https://archive.org/download/${Uri.encode(identifier)}/${Uri.encode(txtName, "/")}"
+            runCatching {
+                client.newCall(Request.Builder().url(textUrl).build()).execute().use { tr ->
+                    if (tr.isSuccessful) {
+                        val content = tr.body?.charStream()?.buffered()?.let { reader ->
+                            val buf = CharArray(72_000)
+                            val read = reader.read(buf)
+                            if (read > 0) String(buf, 0, read) else ""
+                        }.orEmpty().trim()
+                        if (content.length > 80) return content
+                    }
+                }
+            }
+        }
+        return "${item.title}\nBy ${item.author}\n\n${item.summary}\n\nFull book view: ${item.openUrl.orEmpty()}"
+    }
+
+    private fun splitIntoReadableChapters(title: String, fullText: String): List<EpubChapter> {
+        val clean = fullText.take(72_000).trim()
+        if (clean.length <= 5000) return listOf(EpubChapter(title, clean))
+        val chunks = mutableListOf<EpubChapter>()
+        var cursor = 0
+        var part = 1
+        while (cursor < clean.length && chunks.size < 18) {
+            val rawEnd = (cursor + 4500).coerceAtMost(clean.length)
+            val breakAt = if (rawEnd < clean.length) {
+                clean.lastIndexOf("\n\n", rawEnd).takeIf { it > cursor + 1500 }
+                    ?: clean.lastIndexOf('\n', rawEnd).takeIf { it > cursor + 1500 }
+                    ?: rawEnd
+            } else rawEnd
+            val slice = clean.substring(cursor, breakAt).trim()
+            if (slice.isNotBlank()) {
+                chunks.add(EpubChapter("Part $part · $title", slice))
+                part++
+            }
+            cursor = breakAt
+            while (cursor < clean.length && clean[cursor].isWhitespace()) cursor++
+        }
+        return chunks.ifEmpty { listOf(EpubChapter(title, clean)) }
+    }
+
+    private fun optFlexibleString(obj: JSONObject, key: String): String {
+        val raw = obj.opt(key) ?: return ""
+        return when (raw) {
+            is JSONArray -> (0 until raw.length()).mapNotNull { raw.optString(it).takeIf(String::isNotBlank) }.joinToString(", ")
+            else -> raw.toString().takeIf { it != "null" }.orEmpty()
+        }
+    }
+
+    private fun decodeHtmlEntities(s: String): String = s
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
 
     // Pure-Kotlin Local EPUB Reader (ZipInputStream -> XHTML chapters, zero extra dependencies!)
     suspend fun loadLocalEpub(context: Context, uri: Uri): Pair<String, List<EpubChapter>> = withContext(Dispatchers.IO) {
@@ -213,11 +501,11 @@ object EntertainmentHubEngine {
                     val n = entry.name.lowercase(Locale.US)
                     if (!entry.isDirectory && (n.endsWith(".xhtml") || n.endsWith(".html") || n.endsWith(".htm")) && !n.contains("toc") && !n.contains("nav")) {
                         val html = zip.readBytes().toString(Charsets.UTF_8)
-                        val clean = html.replace(styleRx, "")
-                            .replace(Regex("</(p|div|h[1-6]|br|li)>", RegexOption.IGNORE_CASE), "\n")
-                            .replace(tagRx, "")
-                            .replace("&nbsp;", " ").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
-                            .replace(Regex("\n{3,}"), "\n\n").trim()
+                        val clean = decodeHtmlEntities(
+                            html.replace(styleRx, "")
+                                .replace(Regex("</(p|div|h[1-6]|br|li)>", RegexOption.IGNORE_CASE), "\n")
+                                .replace(tagRx, "")
+                        ).replace(multiBlankLineRegex, "\n\n").trim()
                         if (clean.length > 40) {
                             val title = clean.lineSequence().firstOrNull { it.isNotBlank() }?.take(48) ?: "Chapter ${chapters.size + 1}"
                             chapters.add(EpubChapter(title, clean))
