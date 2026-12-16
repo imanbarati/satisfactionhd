@@ -266,3 +266,29 @@ This is an architecture/design step, not a claim that the desktop app or a Windo
 The Windows workflow now publishes automatically after successful pushes to main or master, using its own vX.Y.Z-windows prerelease tags. It increments from its own Windows tags after the first Windows release, so it does not consume Android stable version tags. Manual publishing remains available through the existing workflow-dispatch input.
 
 The Windows release contains an unsigned **Android APK built on a Windows runner**, not an .exe or .msi. Its SHA256SUMS.txt covers the APK attached to the release; the CI artifact also contains a separate complete checksum manifest for both debug and release APKs.
+
+
+---
+
+## Native Windows desktop implementation — 2026-12-16
+
+A separate Rust/egui desktop application has been added under the desktop directory. It is a real native Windows target, not a Windows-hosted APK build.
+
+### UI and media backend
+
+- **egui/eframe 0.38.1** provides the native desktop UI.
+- **mpv** is launched as a separate player process. The app controls it through JSON IPC over a local Windows named pipe using the Rust interprocess crate.
+- The portable Windows package places mpv.exe and its runtime files in the mpv subdirectory next to med34-desktop.exe.
+
+### First-preview functionality
+
+Local audio/video files, direct HTTP(S)/HLS/RTSP/RTMP/UDP/TCP URLs, M3U/M3U8 playlists, drag-and-drop, queue management, play/pause/stop, previous/next, relative and absolute seeking, volume, fullscreen, and external subtitles.
+
+The current media picture opens in a dedicated mpv window. Integrating a video render surface inside egui is a later milestone. This first desktop edition is not yet a complete port of the Android archive browser, JamSync, downloads, Android TV support, or Android-specific DSP features.
+
+### Build and release
+
+- Source: [desktop](https://github.com/imanbarati/satisfactionhd/tree/main/desktop)
+- Workflow: [.github/workflows/windows-desktop.yml](https://github.com/imanbarati/satisfactionhd/blob/main/.github/workflows/windows-desktop.yml)
+- Desktop releases use the separate desktop-vX.Y.Z-windows tag namespace.
+- The release contains the real Windows EXE, portable runtime ZIP, and SHA-256 checksums. Android APK releases remain unchanged.

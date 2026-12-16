@@ -1,0 +1,219 @@
+name: Windows Desktop (egui)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feat/windows-egui-desktop
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-desktop.yml"
+      - "HANDOFF.md"
+  pull_request:
+    branches:
+      - main
+      - master
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-desktop.yml"
+      - "HANDOFF.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: med34-windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build native Windows desktop app
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: windows-desktop-cargo-${{ runner.os }}-${{ hashFiles('desktop/Cargo.toml') }}
+          restore-keys: |
+            windows-desktop-cargo-${{ runner.os }}-
+
+      - name: Format Rust source
+        shell: pwsh
+        run: cargo fmt --manifest-path desktop/Cargo.toml --all
+
+      - name: Run unit tests
+        shell: pwsh
+        run: cargo test --manifest-path desktop/Cargo.toml --all
+
+      - name: Build optimized Windows executable
+        shell: pwsh
+        run: cargo build --manifest-path desktop/Cargo.toml --release
+
+      - name: Assemble portable runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $runtimeRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/zhongfly/mpv-winbuild/releases/latest"
+          $asset = $runtimeRelease.assets |
+            Where-Object { $_.name -match '^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$' } |
+            Select-Object -First 1
+
+          if (-not $asset) {
+            throw "Could not find a standard x86_64 mpv runtime asset in the latest upstream release."
+          }
+
+          $archive = Join-Path $env:RUNNER_TEMP $asset.name
+          $extract = Join-Path $env:RUNNER_TEMP "mpv-runtime"
+          $dist = Join-Path $env:GITHUB_WORKSPACE "desktop\dist\med34-desktop-windows-x64"
+          $mpvDist = Join-Path $dist "mpv"
+          New-Item -ItemType Directory -Force -Path $extract, $mpvDist | Out-Null
+
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
+          if ($asset.digest -match '^sha256:(.+)$') {
+            $expected = $Matches[1].ToLowerInvariant()
+            $actual = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+              throw "mpv runtime SHA-256 verification failed."
+            }
+          } else {
+            throw "Upstream mpv asset did not provide a SHA-256 digest."
+          }
+
+          $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source
+          & $sevenZip x $archive "-o$extract" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not extract the upstream mpv runtime."
+          }
+
+          $mpvExecutable = Get-ChildItem -Path $extract -Filter "mpv.exe" -File -Recurse |
+            Select-Object -First 1
+          if (-not $mpvExecutable) {
+            throw "The mpv archive did not contain mpv.exe."
+          }
+
+          Copy-Item -Path (Join-Path $mpvExecutable.Directory.FullName "*") -Destination $mpvDist -Recurse -Force
+          Copy-Item -Path "desktop\README.md" -Destination (Join-Path $dist "README.md")
+          Copy-Item -Path "desktop\THIRD-PARTY-NOTICES.md" -Destination (Join-Path $dist "THIRD-PARTY-NOTICES.md")
+
+          $licenseFiles = Get-ChildItem -Path $extract -File -Recurse |
+            Where-Object { $_.Name -match '^(COPYING.*|LICENSE.*|NOTICE.*)$' }
+          foreach ($licenseFile in $licenseFiles) {
+            $relative = $licenseFile.FullName.Substring($extract.Length).TrimStart('\')
+            $destination = Join-Path (Join-Path $mpvDist "licenses") $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
+            Copy-Item -Path $licenseFile.FullName -Destination $destination -Force
+          }
+
+          $exe = "desktop\target\release\med34-desktop.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Rust build did not produce med34-desktop.exe."
+          }
+          Copy-Item -Path $exe -Destination (Join-Path $dist "med34-desktop.exe") -Force
+          $exeAsset = Join-Path $env:RUNNER_TEMP "med34-desktop.exe"
+          Copy-Item -Path $exe -Destination $exeAsset -Force
+
+          $zip = Join-Path $env:RUNNER_TEMP "med34-desktop-windows-x64.zip"
+          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip -CompressionLevel Optimal -Force
+          $zipHash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeHash = (Get-FileHash -Path $exeAsset -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "$zipHash  med34-desktop-windows-x64.zip"
+            "$exeHash  med34-desktop.exe"
+          ) | Out-File -FilePath (Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt") -Encoding ascii
+
+          "mpv release: $($runtimeRelease.tag_name)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "mpv asset: $($asset.name)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "Portable ZIP SHA-256: $zipHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "Windows EXE SHA-256: $exeHash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Upload Windows desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: med34-desktop-windows-x64
+          path: |
+            ${{ runner.temp }}/med34-desktop-windows-x64.zip
+            ${{ runner.temp }}/med34-desktop.exe
+            ${{ runner.temp }}/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Compute desktop prerelease version
+        id: version
+        if: >-
+          (github.event_name == 'push' &&
+           (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+          (github.event_name == 'workflow_dispatch' &&
+           (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git fetch --tags --force
+          $tags = @(git tag -l "desktop-v*-windows" --sort=-v:refname | Where-Object {
+            $_ -match '^desktop-v\d+\.\d+\.\d+-windows$'
+          })
+
+          if ($tags.Count -eq 0) {
+            $version = "0.1.0"
+          } else {
+            $latest = $tags[0] -replace '^desktop-v', '' -replace '-windows$', ''
+            if ($latest -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+              throw "Could not parse desktop prerelease tag: $($tags[0])"
+            }
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            $patch = [int]$Matches[3] + 1
+            $version = "$major.$minor.$patch"
+          }
+
+          $tag = "desktop-v$version-windows"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Publish desktop prerelease
+        if: >-
+          success() &&
+          ((github.event_name == 'push' &&
+            (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+           (github.event_name == 'workflow_dispatch' &&
+            (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: med34 Desktop ${{ steps.version.outputs.version }} (Windows x64)
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          body: |
+            ## med34 Desktop ${{ steps.version.outputs.version }}
+
+            Native Windows x64 desktop player built with Rust and egui/eframe.
+            Includes the mpv runtime in the portable folder.
+
+            - UI: egui / eframe
+            - Media engine: mpv (separate process controlled over local IPC)
+            - Package: portable Windows x64 ZIP containing med34-desktop.exe and mpv/
+            - This is a desktop application release, separate from Android APK releases.
+          files: |
+            ${{ runner.temp }}/med34-desktop-windows-x64.zip
+            ${{ runner.temp }}/med34-desktop.exe
+            ${{ runner.temp }}/SHA256SUMS.txt
+          fail_on_unmatched_files: true
