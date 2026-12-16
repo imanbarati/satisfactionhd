@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://med34-web.workers.dev/sitemap.xml

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#10171d"/><stop offset="1" stop-color="#1b3037"/></linearGradient></defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="930" cy="315" r="190" fill="none" stroke="#59cdb8" stroke-width="18" opacity=".8"/>
+  <path d="m885 220 140 95-140 95z" fill="#ebf7f5"/>
+  <text x="100" y="265" fill="#ebf7f5" font-family="Arial,sans-serif" font-size="108" font-weight="700">med34</text>
+  <text x="108" y="340" fill="#59cdb8" font-family="Arial,sans-serif" font-size="34" letter-spacing="9">OPEN MEDIA, YOUR WAY</text>
+  <text x="108" y="416" fill="#d2dde0" font-family="Arial,sans-serif" font-size="25">Radio · HLS · M3U playlists · Local media</text>
+</svg>

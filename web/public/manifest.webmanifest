@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "med34 Open Media Workspace",
+  "short_name": "med34",
+  "description": "Open radio, HLS streams, M3U playlists and local media in one workspace.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10171d",
+  "theme_color": "#10171d",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
