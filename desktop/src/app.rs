@@ -183,13 +183,13 @@ impl Med34App {
         }
     }
 
-    fn add_stream(&mut self) {
+    fn add_stream(&mut self) -> bool {
         let source = self.url_input.trim().to_owned();
         if !is_supported_stream_url(&source) {
             self.set_error(
                 "Enter a full stream URL beginning with http://, https://, rtsp://, rtmp://, udp:// or tcp://.",
             );
-            return;
+            return false;
         }
 
         self.queue.push(MediaItem {
@@ -200,6 +200,7 @@ impl Med34App {
         self.selected_index = Some(self.queue.len() - 1);
         self.url_input.clear();
         self.set_notice("Stream added to the queue.");
+        true
     }
 
     fn play_index(&mut self, index: usize) {
@@ -256,6 +257,12 @@ impl Med34App {
     fn remove_item(&mut self, index: usize) {
         if index >= self.queue.len() {
             return;
+        }
+
+        let removed_playing_item = self.now_playing_index == Some(index);
+        if removed_playing_item {
+            let _ = self.backend.stop();
+            self.playback = PlaybackSnapshot::default();
         }
 
         self.queue.remove(index);
@@ -357,8 +364,8 @@ impl Med34App {
                 });
             });
 
-        if add_stream {
-            self.add_stream();
+        if add_stream && self.add_stream() {
+            self.play_selected();
         }
         if open_files {
             self.open_files();
@@ -592,8 +599,7 @@ impl Med34App {
                 if ui.button("Add stream").clicked() {
                     self.add_stream();
                 }
-                if ui.button("Play now").clicked() {
-                    self.add_stream();
+                if ui.button("Play now").clicked() && self.add_stream() {
                     self.play_selected();
                 }
             });
@@ -750,8 +756,13 @@ impl Med34App {
                         }
                     }
                     if ui.button("Stop").clicked() {
-                        if let Err(error) = self.backend.stop() {
-                            self.set_error(error);
+                        match self.backend.stop() {
+                            Ok(()) => {
+                                self.playback = PlaybackSnapshot::default();
+                                self.now_playing_index = None;
+                                self.set_notice("Playback stopped.");
+                            }
+                            Err(error) => self.set_error(error),
                         }
                     }
                     if ui.button("+15s").clicked() {
