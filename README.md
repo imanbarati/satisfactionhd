@@ -45,3 +45,16 @@ The UI is built for TalkBack: spoken playback and search announcements, merged c
 ```
 
 If `my-upload-key.jks` is missing, the release APK is unsigned. That is what CI publishes.
+
+
+## Windows Desktop (early preview)
+
+A separate native Windows desktop player is being developed in Rust with **egui/eframe** for its interface and **mpv** for media playback.
+
+The first desktop preview supports local files, direct network stream URLs, M3U/M3U8 playlists, playback controls, fullscreen, volume, and external subtitles. The video currently opens in a dedicated mpv window while the med34 library and controls remain in the desktop app.
+
+- Source: [desktop](https://github.com/imanbarati/satisfactionhd/tree/main/desktop)
+- Portable Windows x64 builds: [Desktop releases](https://github.com/imanbarati/satisfactionhd/releases?q=desktop-)
+- The desktop release is a real Windows EXE packaged with its mpv runtime in a ZIP. It is separate from the Android APK release channel.
+
+The desktop edition is an early companion, not yet a full port of the Android app. Android continues to own the archive/catalog screens, JamSync, Android TV integration, and Android-specific features.

@@ -116,3 +116,20 @@ To comply with copyright law and Google Play / F-Droid policies, med34 **does no
 The project remains Android-only today. The Windows runner workflow builds Android APKs on Windows; it does not produce a Windows executable or installer. See [docs/desktop-media-architecture.md](docs/desktop-media-architecture.md) for the proposed platform-neutral playback contract, Android Media3 adapter boundary, desktop-backend evaluation, and staged migration plan.
 
 Keep the Android application ID and current MediaSession/ExoPlayer sharing behavior unchanged while that design is implemented incrementally.
+
+
+---
+
+## 7. Native Windows desktop target (2026-12-16)
+
+A separate Rust application now lives under the desktop directory. The goal is a real Windows executable, not an Android APK built on a Windows runner.
+
+- **UI:** egui / eframe 0.38.1.
+- **Playback backend:** mpv as a separate process, controlled using JSON IPC over a local endpoint. On Windows, the endpoint is a named pipe.
+- **Current first-preview features:** local file queue, direct HTTP(S)/HLS/RTSP/RTMP/UDP/TCP URLs, M3U/M3U8 import, drag-and-drop, play/pause, stop, queue navigation, seeking, volume, fullscreen, and external subtitles.
+- **Video surface:** mpv opens a separate native playback window in this initial version. Embedding the media surface inside egui is a later milestone.
+- **Packaging:** the Windows Desktop workflow produces a native med34-desktop.exe plus a portable ZIP containing the mpv runtime and notices. Desktop releases use the desktop-vX.Y.Z-windows tag namespace and do not replace Android releases or Windows-runner APK releases.
+
+The desktop app is intentionally separate from the Android :app module. Do not move Android services, Media3, SurfaceView, Room, or Android permissions into the desktop crate. Future shared code should be extracted only where the data model and behavior are genuinely platform-neutral.
+
+See [desktop/README.md](desktop/README.md) for run instructions, current scope, architecture, and release layout.
