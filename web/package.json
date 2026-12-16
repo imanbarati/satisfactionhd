@@ -1,0 +1,9 @@
+{
+  "name":"med34-web","private":true,"version":"0.1.0","type":"module",
+  "scripts":{"dev":"vite --host 0.0.0.0","check":"tsc --noEmit","build":"pnpm check && vite build","preview":"vite preview --host 0.0.0.0"},
+  "dependencies":{
+    "@effect/ui":"https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c8278e18ceea2ef0aa153d1b78fb69a8694a",
+    "effect":"4.1.6","hls.js":"^1.6.15"
+  },
+  "devDependencies":{"@types/node":"^24.0.0","typescript":"^5.9.3","vite":"8.3.6"}
+}
