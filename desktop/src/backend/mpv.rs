@@ -55,16 +55,18 @@ impl MpvBackend {
     }
 
     pub fn is_running(&mut self) -> bool {
-        match self.child.as_mut() {
-            Some(child) => match child.try_wait() {
-                Ok(None) => true,
-                Ok(Some(_)) => {
-                    self.child = None;
-                    false
-                }
-                Err(_) => false,
-            },
-            None => false,
+        let state = match self.child.as_mut() {
+            Some(child) => child.try_wait(),
+            None => return false,
+        };
+
+        match state {
+            Ok(None) => true,
+            Ok(Some(_)) => {
+                self.child.take();
+                false
+            }
+            Err(_) => false,
         }
     }
 
@@ -143,10 +145,13 @@ impl MpvBackend {
     }
 
     fn ensure_started(&mut self) -> Result<(), String> {
-        if let Some(child) = self.child.as_mut() {
-            match child.try_wait() {
+        if self.child.is_some() {
+            let state = self.child.as_mut().expect("child checked above").try_wait();
+            match state {
                 Ok(None) => return Ok(()),
-                Ok(Some(_)) => self.child = None,
+                Ok(Some(_)) => {
+                    self.child.take();
+                }
                 Err(error) => return Err(format!("Could not inspect mpv process: {error}")),
             }
         }
