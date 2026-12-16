@@ -6,8 +6,8 @@ description = "med34 native Windows desktop media companion"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-eframe = { version = "0.38.1", features = ["persistence"] }
-egui = "0.38.1"
+eframe = { version = "0.31.1", features = ["persistence"] }
+egui = "0.31.1"
 interprocess = "2.4.11"
 rfd = "0.18.0"
 serde = { version = "1.0", features = ["derive"] }
