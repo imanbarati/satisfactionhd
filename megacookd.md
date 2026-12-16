@@ -247,3 +247,22 @@ Would you like me to:
 Give the exact Gradle changes + minimal desktopApp skeleton for this repo, or
 Focus first on the media player abstraction design, or
 Just update the existing Windows CI to auto-publish the APK with -windows tags (no desktop migration yet)?
+
+
+---
+
+## Selected options and repository changes — 2026-12-16
+
+The selected work is **option 2 (media-player abstraction design)** and **option 3 (separate Windows-runner APK release)**.
+
+### Option 2 — Media-player abstraction
+
+Added [docs/desktop-media-architecture.md](docs/desktop-media-architecture.md). It documents the current ExoPlayer coupling, the shared playback contract to extract, Android and desktop adapter responsibilities, the MediaSession single-player constraint, backend evaluation, migration stages, and desktop acceptance tests.
+
+This is an architecture/design step, not a claim that the desktop app or a Windows executable has already been implemented.
+
+### Option 3 — Independent Windows release stream
+
+The Windows workflow now publishes automatically after successful pushes to main or master, using its own vX.Y.Z-windows prerelease tags. It increments from its own Windows tags after the first Windows release, so it does not consume Android stable version tags. Manual publishing remains available through the existing workflow-dispatch input.
+
+The Windows release contains an unsigned **Android APK built on a Windows runner**, not an .exe or .msi. Its SHA256SUMS.txt covers the APK attached to the release; the CI artifact also contains a separate complete checksum manifest for both debug and release APKs.

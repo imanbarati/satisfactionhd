@@ -91,7 +91,8 @@ To comply with copyright law and Google Play / F-Droid policies, med34 **does no
 ---
 
 ## 4. Publishing Readiness (GitHub CI, Obtainium & F-Droid)
-- `/.github/workflows/android-release.yml` — Automated unsigned release APK build + `SHA256SUMS.txt` on `v*` tags.
+- `/.github/workflows/release.yml` — Automated Android unsigned APK release on pushes to `main`/`master` and `v*` tags.
+- `/.github/workflows/windows-ci.yml` — Windows-runner build/test of Android APKs; publishes a separate `-windows` prerelease on main/master pushes.
 - `/obtainium.json` — One-click Obtainium config (update `OWNER/echopulse` to your repo).
 - `/fdroid/com.aistudio.archivesound.k7m2rx.yml` + `/fastlane/metadata/android/en-US/*` — F-Droid recipe & Fastlane metadata with zero proprietary runtime blobs.
 
@@ -108,3 +109,10 @@ To comply with copyright law and Google Play / F-Droid policies, med34 **does no
 - `player/` — `ArchivePlaybackService.kt`, `ArchivePlayerController.kt` (fast-start `DefaultLoadControl` + video surface + PotPlayer/SoftSub state), `SubtitleEngine.kt` (`.srt`/`.ass` + Persian RTL/ZWNJ normalizer), `AudioDspEngine.kt`, `HardwareRadioBridge.kt`.
 - `sync/MultiPhoneSyncEngine.kt` — Local Wi-Fi NSD + TCP multi-phone sync.
 - `ui/` — `ArchiveViewModel.kt`, `ArchiveSoundApp.kt` (with `LocalizedActivityContextWrapper`), `components/` (`ArchiveComponents.kt`, `StudioAnimations.kt`), and concise modular screens under `ui/screens/`.
+
+
+## 6. Windows desktop status and media architecture
+
+The project remains Android-only today. The Windows runner workflow builds Android APKs on Windows; it does not produce a Windows executable or installer. See [docs/desktop-media-architecture.md](docs/desktop-media-architecture.md) for the proposed platform-neutral playback contract, Android Media3 adapter boundary, desktop-backend evaluation, and staged migration plan.
+
+Keep the Android application ID and current MediaSession/ExoPlayer sharing behavior unchanged while that design is implemented incrementally.

@@ -1,4 +1,4 @@
-name: Windows GitHub Build CI
+name: Windows Runner CI & APK Release
 
 on:
   push:
@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   windows-build-and-test:
-    name: Windows Build, Test & Package APKs
+    name: Windows Runner Build, Test & Package Android APKs
     runs-on: windows-latest
     if: "!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]'"
 
@@ -56,7 +56,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Compute automatic semantic version & versionCode
+      - name: Compute independent Windows release version
         id: version
         shell: pwsh
         env:
@@ -65,58 +65,68 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           git fetch --tags --force 2>$null
-          $global:LASTEXITCODE = 0
+          if ($LASTEXITCODE -ne 0) { throw "Unable to fetch Git tags." }
 
-          $tags = @(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname 2>$null)
-          $latestTag = if ($tags.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($tags[0])) { $tags[0].Trim() } else { "v1.0.0" }
+          # Keep Windows prereleases in their own version stream.
+          # The first Windows release starts after the latest Android stable tag.
+          # Later Windows releases increment only the -windows tags.
+          $windowsTags = @(git tag -l "v*-windows" --sort=-v:refname 2>$null | Where-Object {
+            $_ -match '^v\d+\.\d+\.\d+-windows$'
+          })
+          $stableTags = @(git tag -l "v*" --sort=-v:refname 2>$null | Where-Object {
+            $_ -match '^v\d+\.\d+\.\d+$'
+          })
 
-          $curMajor = 1; $curMinor = 0; $curPatch = 0
-          if ($latestTag -match '^v?(\d+)\.(\d+)\.(\d+)') {
-            $curMajor = [int]$Matches[1]
-            $curMinor = [int]$Matches[2]
-            $curPatch = [int]$Matches[3]
+          if ($windowsTags.Count -gt 0) {
+            $latestTag = $windowsTags[0].Trim() -replace '-windows$', ''
+          } elseif ($stableTags.Count -gt 0) {
+            $latestTag = $stableTags[0].Trim()
+          } else {
+            $latestTag = "v1.0.0"
           }
 
-          if ($env:GITHUB_REF -like "refs/tags/v*") {
-            $tag = $env:GITHUB_REF_NAME.Trim()
-            $versionName = $tag.TrimStart('v')
-            $newMajor = $curMajor; $newMinor = $curMinor; $newPatch = $curPatch
-            if ($versionName -match '^(\d+)\.(\d+)\.(\d+)') {
-              $newMajor = [int]$Matches[1]
-              $newMinor = [int]$Matches[2]
-              $newPatch = [int]$Matches[3]
+          if ($latestTag -notmatch '^v(\d+)\.(\d+)\.(\d+)$') {
+            throw "Could not parse latest Windows/Android version tag: $latestTag"
+          }
+          $curMajor = [int]$Matches[1]
+          $curMinor = [int]$Matches[2]
+          $curPatch = [int]$Matches[3]
+
+          $bump = if ([string]::IsNullOrWhiteSpace($env:INPUT_BUMP)) { "patch" } else { $env:INPUT_BUMP.Trim() }
+          $custom = if ([string]::IsNullOrWhiteSpace($env:INPUT_CUSTOM)) { "" } else { $env:INPUT_CUSTOM.Trim().TrimStart('v') }
+
+          if ($bump -eq "custom") {
+            if ($custom -notmatch '^\d+\.\d+\.\d+$') {
+              throw "Custom version must use semantic version format X.Y.Z (without a -windows suffix)."
             }
+            $versionName = $custom
+            $parts = $versionName.Split('.')
+            $newMajor = [int]$parts[0]
+            $newMinor = [int]$parts[1]
+            $newPatch = [int]$parts[2]
+          } elseif ($bump -eq "major") {
+            $newMajor = $curMajor + 1; $newMinor = 0; $newPatch = 0
+            $versionName = "$newMajor.$newMinor.$newPatch"
+          } elseif ($bump -eq "minor") {
+            $newMajor = $curMajor; $newMinor = $curMinor + 1; $newPatch = 0
+            $versionName = "$newMajor.$newMinor.$newPatch"
+          } elseif ($bump -eq "patch") {
+            $newMajor = $curMajor; $newMinor = $curMinor; $newPatch = $curPatch + 1
+            $versionName = "$newMajor.$newMinor.$newPatch"
           } else {
-            $bump = if ([string]::IsNullOrWhiteSpace($env:INPUT_BUMP)) { "patch" } else { $env:INPUT_BUMP.Trim() }
-            $custom = if ([string]::IsNullOrWhiteSpace($env:INPUT_CUSTOM)) { "" } else { $env:INPUT_CUSTOM.Trim().TrimStart('v') }
+            throw "Unsupported version bump type: $bump"
+          }
 
-            if ($bump -eq "custom" -and $custom -match '^(\d+)\.(\d+)\.(\d+)') {
-              $versionName = $custom
-              $newMajor = [int]$Matches[1]
-              $newMinor = [int]$Matches[2]
-              $newPatch = [int]$Matches[3]
-            } elseif ($bump -eq "major") {
-              $newMajor = $curMajor + 1; $newMinor = 0; $newPatch = 0
-              $versionName = "$newMajor.$newMinor.$newPatch"
-            } elseif ($bump -eq "minor") {
-              $newMajor = $curMajor; $newMinor = $curMinor + 1; $newPatch = 0
-              $versionName = "$newMajor.$newMinor.$newPatch"
-            } else {
-              $newMajor = $curMajor; $newMinor = $curMinor; $newPatch = $curPatch + 1
-              $versionName = "$newMajor.$newMinor.$newPatch"
+          $tag = "v$versionName-windows"
+          while ($true) {
+            git rev-parse --verify --quiet "refs/tags/$tag" *> $null
+            if ($LASTEXITCODE -ne 0) {
+              $global:LASTEXITCODE = 0
+              break
             }
-
-            $tag = "v$versionName"
-            while ($true) {
-              git rev-parse --verify --quiet $tag *> $null
-              if ($LASTEXITCODE -ne 0) {
-                $global:LASTEXITCODE = 0
-                break
-              }
-              $newPatch++
-              $versionName = "$newMajor.$newMinor.$newPatch"
-              $tag = "v$versionName"
-            }
+            $newPatch++
+            $versionName = "$newMajor.$newMinor.$newPatch"
+            $tag = "v$versionName-windows"
           }
 
           $semverCode = ($newMajor * 100000) + ($newMinor * 1000) + $newPatch
@@ -126,7 +136,7 @@ jobs:
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "version_name=$versionName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "version_code=$versionCode" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          Write-Host "Windows CI computed version: tag=$tag, versionName=$versionName, versionCode=$versionCode"
+          Write-Host "Windows release computed: tag=$tag, versionName=$versionName, versionCode=$versionCode"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -220,14 +230,20 @@ jobs:
             Copy-Item -Force $debugApk.FullName "release-apks/med34-$($env:BUILD_TAG)-debug.apk"
           }
 
+          # The release checksum covers only the APK attached to the GitHub Release.
+          $releaseHash = (Get-FileHash -Path $outUnsigned -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$releaseHash  $(Split-Path -Leaf $outUnsigned)" | Out-File -FilePath "release-apks/SHA256SUMS.txt" -Encoding ascii
+
+          # Keep a complete checksum manifest for both APKs in the downloadable CI artifact.
           $checksumLines = Get-ChildItem -Path "release-apks" -Filter "*.apk" | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"
           }
-          $checksumLines | Out-File -FilePath "release-apks/SHA256SUMS.txt" -Encoding ascii
+          $checksumLines | Out-File -FilePath "release-apks/SHA256SUMS-Windows-CI.txt" -Encoding ascii
 
           Get-ChildItem "release-apks" | Format-Table Name, Length
           Get-Content "release-apks/SHA256SUMS.txt"
+          Get-Content "release-apks/SHA256SUMS-Windows-CI.txt"
 
           @(
             "## Windows GitHub Build CI Summary"
@@ -239,7 +255,7 @@ jobs:
       - name: Upload Windows APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: med34-windows-${{ steps.version.outputs.tag }}-apks
+          name: med34-${{ steps.version.outputs.tag }}-apks
           path: release-apks/*
           if-no-files-found: error
           retention-days: 30
@@ -253,16 +269,33 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Publish GitHub Release from Windows build (manual opt-in)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+      - name: Publish separate Windows-runner APK Release
+        if: >-
+          ${{
+            (github.event_name == 'push' &&
+             (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+            (github.event_name == 'workflow_dispatch' &&
+             inputs.publish_release == true &&
+             (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
+          }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: med34 ${{ steps.version.outputs.tag }}
+          name: med34 ${{ steps.version.outputs.tag }} (Windows runner — Android APK)
           target_commitish: ${{ github.sha }}
           draft: false
-          prerelease: false
+          prerelease: true
+          make_latest: false
           generate_release_notes: true
+          body: |
+            ## med34 ${{ steps.version.outputs.tag }} — Windows runner build
+
+            - **Version Name:** ${{ steps.version.outputs.version_name }}
+            - **Version Code:** ${{ steps.version.outputs.version_code }}
+            - **Build runner:** Windows
+            - **Package:** Android APK (.apk)
+            - **Windows desktop executable:** Not included; this project does not yet contain a desktop application or installer.
+            - **Release channel:** Separate prerelease stream using the -windows tag suffix.
           files: |
             release-apks/*-unsigned.apk
             release-apks/SHA256SUMS.txt
