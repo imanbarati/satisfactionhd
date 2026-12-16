@@ -1,0 +1,269 @@
+name: Windows GitHub Build CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type (patch, minor, major, or custom)"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      custom_version:
+        description: "Custom semantic version without leading v (used when bump=custom, e.g. 2.0.0)"
+        required: false
+        default: ""
+        type: string
+      publish_release:
+        description: "Publish a GitHub Release from this Windows build"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-build-and-test:
+    name: Windows Build, Test & Package APKs
+    runs-on: windows-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && github.actor != 'github-actions[bot]'"
+
+    steps:
+      - name: Enable Windows Git long paths
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+
+      - name: Checkout repository with full tag history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute automatic semantic version & versionCode
+        id: version
+        shell: pwsh
+        env:
+          INPUT_BUMP: ${{ github.event.inputs.bump || 'patch' }}
+          INPUT_CUSTOM: ${{ github.event.inputs.custom_version || '' }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          git fetch --tags --force 2>$null
+          $global:LASTEXITCODE = 0
+
+          $tags = @(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname 2>$null)
+          $latestTag = if ($tags.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($tags[0])) { $tags[0].Trim() } else { "v1.0.0" }
+
+          $curMajor = 1; $curMinor = 0; $curPatch = 0
+          if ($latestTag -match '^v?(\d+)\.(\d+)\.(\d+)') {
+            $curMajor = [int]$Matches[1]
+            $curMinor = [int]$Matches[2]
+            $curPatch = [int]$Matches[3]
+          }
+
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF_NAME.Trim()
+            $versionName = $tag.TrimStart('v')
+            $newMajor = $curMajor; $newMinor = $curMinor; $newPatch = $curPatch
+            if ($versionName -match '^(\d+)\.(\d+)\.(\d+)') {
+              $newMajor = [int]$Matches[1]
+              $newMinor = [int]$Matches[2]
+              $newPatch = [int]$Matches[3]
+            }
+          } else {
+            $bump = if ([string]::IsNullOrWhiteSpace($env:INPUT_BUMP)) { "patch" } else { $env:INPUT_BUMP.Trim() }
+            $custom = if ([string]::IsNullOrWhiteSpace($env:INPUT_CUSTOM)) { "" } else { $env:INPUT_CUSTOM.Trim().TrimStart('v') }
+
+            if ($bump -eq "custom" -and $custom -match '^(\d+)\.(\d+)\.(\d+)') {
+              $versionName = $custom
+              $newMajor = [int]$Matches[1]
+              $newMinor = [int]$Matches[2]
+              $newPatch = [int]$Matches[3]
+            } elseif ($bump -eq "major") {
+              $newMajor = $curMajor + 1; $newMinor = 0; $newPatch = 0
+              $versionName = "$newMajor.$newMinor.$newPatch"
+            } elseif ($bump -eq "minor") {
+              $newMajor = $curMajor; $newMinor = $curMinor + 1; $newPatch = 0
+              $versionName = "$newMajor.$newMinor.$newPatch"
+            } else {
+              $newMajor = $curMajor; $newMinor = $curMinor; $newPatch = $curPatch + 1
+              $versionName = "$newMajor.$newMinor.$newPatch"
+            }
+
+            $tag = "v$versionName"
+            while ($true) {
+              git rev-parse --verify --quiet $tag *> $null
+              if ($LASTEXITCODE -ne 0) {
+                $global:LASTEXITCODE = 0
+                break
+              }
+              $newPatch++
+              $versionName = "$newMajor.$newMinor.$newPatch"
+              $tag = "v$versionName"
+            }
+          }
+
+          $semverCode = ($newMajor * 100000) + ($newMinor * 1000) + $newPatch
+          $runCode = [int]$env:GITHUB_RUN_NUMBER
+          $versionCode = [Math]::Max(1, [Math]::Max($semverCode, $runCode))
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version_name=$versionName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version_code=$versionCode" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "Windows CI computed version: tag=$tag, versionName=$versionName, versionCode=$versionCode"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+
+      - name: Cache Robolectric Android SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: windows-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            windows-robolectric-
+
+      - name: Prepare debug keystore placeholder for Gradle evaluation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "debug.keystore")) {
+            & keytool -genkeypair -keystore debug.keystore -storepass android `
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 `
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run unit tests and build Debug & Unsigned Release APKs on Windows
+        shell: pwsh
+        env:
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (Test-Path "my-upload-key.jks") { Remove-Item -Force "my-upload-key.jks" }
+
+          .\gradlew.bat --no-daemon --stacktrace `
+            :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease `
+            "-PappVersionCode=$env:APP_VERSION_CODE" `
+            "-PappVersionName=$env:APP_VERSION_NAME"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Windows-built APKs and SHA-256 checksums
+        shell: pwsh
+        env:
+          BUILD_TAG: ${{ steps.version.outputs.tag }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+          New-Item -ItemType Directory -Force -Path "release-apks" | Out-Null
+
+          $releaseApk = Get-ChildItem -Path "app/build/outputs/apk/release" -Filter "*.apk" -Recurse | Select-Object -First 1
+          if (-not $releaseApk) {
+            Write-Error "::error::No release APK produced by Windows CI build"
+            exit 1
+          }
+
+          $outUnsigned = Join-Path (Get-Location).Path "release-apks\med34-$($env:BUILD_TAG)-unsigned.apk"
+          Copy-Item -Force $releaseApk.FullName $outUnsigned
+
+          # Remove any signature files if present so the release APK remains purely unsigned
+          $zip = [System.IO.Compression.ZipFile]::Open($outUnsigned, [System.IO.Compression.ZipArchiveMode]::Update)
+          try {
+            $sigEntries = @($zip.Entries | Where-Object {
+              $_.FullName -match '^META-INF/.*\.(SF|RSA|DSA|EC)$'
+            })
+            if ($sigEntries.Count -gt 0) {
+              $toDelete = @($zip.Entries | Where-Object {
+                $_.FullName -match '^META-INF/.*\.(SF|RSA|DSA|EC)$' -or $_.FullName -eq 'META-INF/MANIFEST.MF'
+              })
+              foreach ($entry in $toDelete) {
+                $entry.Delete()
+              }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+          $debugApk = Get-ChildItem -Path "app/build/outputs/apk/debug" -Filter "*.apk" -Recurse | Select-Object -First 1
+          if ($debugApk) {
+            Copy-Item -Force $debugApk.FullName "release-apks/med34-$($env:BUILD_TAG)-debug.apk"
+          }
+
+          $checksumLines = Get-ChildItem -Path "release-apks" -Filter "*.apk" | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $checksumLines | Out-File -FilePath "release-apks/SHA256SUMS.txt" -Encoding ascii
+
+          Get-ChildItem "release-apks" | Format-Table Name, Length
+          Get-Content "release-apks/SHA256SUMS.txt"
+
+          @(
+            "## Windows GitHub Build CI Summary"
+            "- **Runner:** $env:RUNNER_OS ($env:RUNNER_ARCH)"
+            "- **Tag / Version:** ``$env:BUILD_TAG`` (``$env:VERSION_NAME``, code ``$env:VERSION_CODE``)"
+            "- **Tasks:** ``:app:testDebugUnitTest``, ``:app:assembleDebug``, ``:app:assembleRelease``"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Upload Windows APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: med34-windows-${{ steps.version.outputs.tag }}-apks
+          path: release-apks/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Windows unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: med34-windows-test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish GitHub Release from Windows build (manual opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: med34 ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            release-apks/*-unsigned.apk
+            release-apks/SHA256SUMS.txt
+          fail_on_unmatched_files: true
