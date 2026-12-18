@@ -1,4 +1,4 @@
-name: Auto-Version & Release Unsigned Android APK
+name: Auto-Version & Release Installable Android APK
 
 on:
   push:
@@ -29,12 +29,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-unsigned-auto-release
+  group: android-installable-auto-release
   cancel-in-progress: false
 
 jobs:
-  build-and-release-unsigned-apk:
-    name: Auto-Version & Build Unsigned APK
+  build-and-release-installable-apk:
+    name: Auto-Version & Build Installable APK
     runs-on: ubuntu-latest
     if: "!contains(github.event.head_commit.message, '[skip release]') && github.actor != 'github-actions[bot]'"
 
@@ -142,14 +142,14 @@ jobs:
               -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build unsigned release APK with auto-generated version
+      - name: Build debug-signed installable test APK with auto-generated version
         shell: bash
         env:
           APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
           APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          ALLOW_DEBUG_RELEASE_SIGNING: "true"
         run: |
           set -euo pipefail
-          rm -f my-upload-key.jks || true
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
             GRADLE_CMD="./gradlew"
@@ -161,7 +161,7 @@ jobs:
             -PappVersionCode="${APP_VERSION_CODE}" \
             -PappVersionName="${APP_VERSION_NAME}"
 
-      - name: Package clean unsigned APK and SHA-256 checksums
+      - name: Verify and package signed test APK and SHA-256 checksums
         shell: bash
         run: |
           set -euo pipefail
@@ -169,24 +169,27 @@ jobs:
           APK_SOURCE=$(find app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)
           test -n "$APK_SOURCE" || { echo "::error::No release APK produced"; exit 1; }
 
-          OUT_APK="release-apks/med34-${{ steps.version.outputs.tag }}-unsigned.apk"
+          OUT_APK="release-apks/med34-${{ steps.version.outputs.tag }}-test-signed.apk"
           cp "$APK_SOURCE" "$OUT_APK"
 
-          zip -d "$OUT_APK" "META-INF/*.SF" "META-INF/*.RSA" "META-INF/*.DSA" "META-INF/*.EC" "META-INF/MANIFEST.MF" 2>/dev/null || true
+          unzip -t "$OUT_APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK"
+          "$BUILD_TOOLS/aapt" dump badging "$OUT_APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
 
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-apks
           cat release-apks/SHA256SUMS.txt
 
-      - name: Upload unsigned APK workflow artifact
+      - name: Upload signed test APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: med34-${{ steps.version.outputs.tag }}-unsigned
+          name: med34-${{ steps.version.outputs.tag }}-test-signed
           path: release-apks/*
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish auto-versioned GitHub Release (Obtainium & FOSS ready)
+      - name: Publish auto-versioned GitHub Release (signed test build)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -196,13 +199,14 @@ jobs:
           prerelease: false
           generate_release_notes: true
           body: |
-            ## med34 ${{ steps.version.outputs.tag }} (Unsigned FOSS Auto-Release)
+            ## med34 ${{ steps.version.outputs.tag }} (Installable test build)
 
             - **Version Name:** `${{ steps.version.outputs.version_name }}`
             - **Version Code:** `${{ steps.version.outputs.version_code }}`
-            - **Artifact:** `med34-${{ steps.version.outputs.tag }}-unsigned.apk`
+            - **Artifact:** `med34-${{ steps.version.outputs.tag }}-test-signed.apk`
             - **Obtainium:** Add this GitHub repository URL in Obtainium for automatic version tracking.
-            - **Signing note:** This release APK is intentionally **unsigned** for reproducible FOSS builds (F-Droid / local user signing via `apksigner`).
+            - **Signing:** Signed with a temporary CI debug key so it can be installed for device testing.
+            - **Important:** This is a test build, not a production update. A permanent release keystore must be configured before publishing production updates; builds signed with different keys cannot update one another.
           files: |
             release-apks/*.apk
             release-apks/SHA256SUMS.txt
