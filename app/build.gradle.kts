@@ -51,11 +51,13 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Sign only when the upload keystore exists. CI, F-Droid, and Obtainium
-      // ship an unsigned APK; local AI Studio builds still use the release key.
+      // Prefer the permanent upload key. CI may explicitly opt into a temporary
+      // debug-signed test APK when no production key is configured.
       val releaseKeystore = file(System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks")
       if (releaseKeystore.exists()) {
         signingConfig = signingConfigs.getByName("release")
+      } else if (System.getenv("ALLOW_DEBUG_RELEASE_SIGNING") == "true") {
+        signingConfig = signingConfigs.getByName("debugConfig")
       }
     }
     debug {
