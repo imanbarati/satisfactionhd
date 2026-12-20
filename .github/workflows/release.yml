@@ -51,7 +51,9 @@ jobs:
           set -euo pipefail
           git fetch --tags --force || true
 
-          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+          # Android stable stream only: exclude -windows (and any other suffixed) tags,
+          # whose suffix would otherwise land in CUR_PATCH and break the arithmetic below.
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
           if [ -z "$LATEST_TAG" ]; then
             LATEST_TAG="v1.0.0"
           fi
